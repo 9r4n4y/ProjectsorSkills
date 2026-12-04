@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#172c2d">
+  <meta name="description" content="An original, hand-painted-style animated scene of an ancient forest guardian waking at dawn.">
+  <title>The Forest Remembers - An Animated Scene</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #172c2d; }
+    body { font-family: Georgia, "Times New Roman", serif; }
+    button { font: inherit; }
+    #film { position: relative; width: 100vw; height: 100vh; overflow: hidden; isolation: isolate; background: #718f86; }
+    #scene { display: block; width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+    #film::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+      background: radial-gradient(ellipse 78% 76% at 56% 46%, transparent 43%, rgba(9,27,29,.14) 79%, rgba(7,23,27,.39) 100%);
+    }
+    .opening { position: absolute; z-index: 3; top: 12%; left: 7.2%; pointer-events: none; color: #fff5d8; text-shadow: 0 2px 28px rgba(20,43,43,.45); transition: opacity .5s linear; }
+    .opening h1 { margin: 0; font-size: clamp(30px, 4.2vw, 67px); font-weight: 400; line-height: 1.07; letter-spacing: .055em; }
+    .opening p { margin: 20px 0 0 3px; font: 10px/1.5 Arial, sans-serif; letter-spacing: .32em; color: #f6e7bf; }
+    .controls { position: absolute; z-index: 4; left: 4.5%; right: 4.5%; bottom: 30px; height: 32px; display: flex; align-items: center; gap: 19px; color: #fff8e6; font: 10px/1 Arial, sans-serif; letter-spacing: .17em; text-shadow: 0 1px 12px #142927; opacity: .72; transition: opacity .25s ease; }
+    #film:hover .controls, .controls:focus-within { opacity: 1; }
+    .control { border: 0; background: none; color: inherit; padding: 7px 2px; cursor: pointer; white-space: nowrap; text-shadow: inherit; letter-spacing: inherit; }
+    .control:hover, .control:focus-visible { color: #ffe29b; }
+    .control:focus-visible, .scrub:focus-visible { outline: 1px solid #fff0c5; outline-offset: 6px; }
+    .icon-control { width: 24px; height: 28px; display: grid; place-items: center; padding: 0; flex: none; }
+    .icon-control svg { width: 18px; height: 18px; fill: currentColor; }
+    .scrub { position: relative; flex: 1; height: 30px; min-width: 60px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
+    .scrub-track { position: relative; width: 100%; height: 2px; background: rgba(255,248,226,.43); }
+    .scrub-fill { height: 100%; width: 0; background: #ffe6a4; box-shadow: 0 0 9px #ffe3a2; }
+    .scrub-head { position: absolute; top: 50%; left: 0; width: 5px; height: 5px; border-radius: 50%; transform: translate(-50%, -50%); background: #fff4d2; opacity: 0; }
+    .scrub:hover .scrub-head, .scrub:focus-visible .scrub-head { opacity: 1; }
+    .time { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: .08em; }
+    .divider { width: 1px; height: 13px; background: rgba(255,247,221,.42); flex: none; }
+    @media (max-width: 700px) {
+      .opening { top: 10%; left: 7%; }
+      .opening h1 { font-size: clamp(29px, 8.5vw, 48px); }
+      .opening p { font-size: 8px; letter-spacing: .21em; margin-top: 13px; }
+      .controls { left: 18px; right: 18px; bottom: 21px; gap: 12px; font-size: 9px; }
+      .divider, #save { display: none; }
+      #restart { font-size: 0; }
+      #restart::after { content: "REPLAY"; font-size: 9px; }
+      #sound { letter-spacing: .03em; }
+    }
+    @media (prefers-reduced-motion: reduce) { .opening, .controls { transition: none; } }
+  </style>
+</head>
+<body>
+  <main id="film" aria-label="The Forest Remembers, an animated forest scene">
+    <canvas id="scene" width="1600" height="900" role="img" aria-label="At dawn an ancient moss-covered robot wakes in a forest, rises, and flies into a golden sky. Click to pause or play."></canvas>
+    <div class="opening" id="opening" aria-hidden="true">
+      <h1>THE FOREST<br>REMEMBERS</h1>
+      <p>AN ORIGINAL ANIMATED SCENE</p>
+    </div>
+    <div class="controls" aria-label="Film controls">
+      <button class="control icon-control" id="play" type="button" aria-label="Pause animation" title="Play or pause (Space)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M5 4h5v16H5zM14 4h5v16h-5z"></path></svg>
+      </button>
+      <div class="scrub" id="scrub" role="slider" tabindex="0" aria-label="Seek through animation" aria-valuemin="0" aria-valuemax="28" aria-valuenow="0">
+        <div class="scrub-track"><div class="scrub-fill" id="progress"></div></div><div class="scrub-head" id="scrub-head"></div>
+      </div>
+      <span class="time" id="time">00:00 / 00:28</span>
+      <span class="divider" aria-hidden="true"></span>
+      <button class="control" id="sound" type="button" aria-label="Turn sound on">SOUND OFF</button>
+      <button class="control" id="save" type="button" title="Download this frame as a PNG">SAVE FRAME</button>
+      <button class="control" id="restart" type="button" title="Replay from the beginning">REPLAY</button>
+    </div>
+  </main>
+  <script>
+    (() => {
+      'use strict';
+
+      const W = 1600, H = 900, DURATION = 28;
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const ink = '#263d3b';
+      const pale = '#b9c7ad';
+      const rust = '#a76846';
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function rng(seed) {
+        let n = seed >>> 0;
+        return () => { n += 0x6D2B79F5; let t = n; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      }
+      const lerp = (a, b, n) => a + (b - a) * n;
+      const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+      const ease = n => n * n * (3 - 2 * n);
+      function trace(c, points) {
+        c.beginPath(); c.moveTo(points[0][0], points[0][1]);
+        for (let i = 1; i < points.length; i++) c.lineTo(points[i][0], points[i][1]);
+        c.closePath();
+      }
+      function shape(c, points, fill, stroke, width = 2) {
+        trace(c, points); c.fillStyle = fill; c.fill();
+        if (stroke) { c.strokeStyle = stroke; c.lineWidth = width; c.lineJoin = 'round'; c.stroke(); }
+      }
+      function stroke(c, points, color, width, alpha = 1) {
+        c.save(); c.globalAlpha *= alpha; c.beginPath(); c.moveTo(points[0][0], points[0][1]);
+        for (let i = 1; i < points.length; i++) c.lineTo(points[i][0], points[i][1]);
+        c.strokeStyle = color; c.lineWidth = width; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke(); c.restore();
+      }
+      function ellipse(c, x, y, rx, ry, color, alpha = 1) {
+        c.save(); c.globalAlpha *= alpha; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.restore();
+      }
+      function makeLayer() { const layer = document.createElement('canvas'); layer.width = W; layer.height = H; return layer; }
+
+      function paper(c, seed, count, alpha) {
+        const r = rng(seed); c.save(); c.globalAlpha = alpha;
+        for (let i = 0; i < count; i++) {
+          c.fillStyle = r() > .48 ? '#fff5d8' : '#193b3b';
+          const size = .35 + r() * 1.55; c.fillRect(r() * W, r() * H, size, size * (.35 + r()));
+        }
+        c.restore();
+      }
+      function brush(c, x, y, dx, dy, color, width, alpha = 1) {
+        c.save(); c.globalAlpha *= alpha; c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + dx, y + dy); c.stroke(); c.restore();
+      }
+
+      function canopy(c, x, y, rx, ry, color, seed, light = false) {
+        const r = rng(seed), points = [];
+        for (let i = 0; i < 23; i++) {
+          const a = i / 23 * Math.PI * 2;
+          const bump = .78 + r() * .36;
+          points.push([x + Math.cos(a) * rx * bump, y + Math.sin(a) * ry * bump]);
+        }
+        shape(c, points, color, light ? 'rgba(211,221,154,.11)' : 'rgba(22,49,45,.19)', 2);
+        for (let i = 0; i < 85; i++) {
+          const px = x + (r() * 2 - 1) * rx * .88, py = y + (r() * 2 - 1) * ry * .82;
+          if (((px - x) / rx) ** 2 + ((py - y) / ry) ** 2 > .85) continue;
+          const col = light ? (r() > .55 ? '#d4d7a0' : '#8fa87e') : (r() > .55 ? '#557b69' : '#284e48');
+          brush(c, px, py, 3 + r() * 9, -2 - r() * 6, col, .8 + r() * 2.4, .17 + r() * .31);
+        }
+        for (let i = 0; i < 18; i++) {
+          const px = x + (r() * 2 - 1) * rx, py = y + (r() * 2 - 1) * ry;
+          shape(c, [[px - 5, py], [px + 2, py - 5], [px + 10, py - 3], [px + 2, py + 2]], light ? '#a8bc85' : '#385d51', null);
+        }
+      }
+      function distantFir(c, x, base, height, width, seed, color) {
+        const r = rng(seed), left = [], right = [], top = base - height;
+        for (let i = 0; i <= 9; i++) {
+          const yy = top + (i / 9) * height;
+          const spread = width * (.13 + i / 9 * .87);
+          left.push([x - spread * (.7 + r() * .42), yy + (r() - .5) * 9]);
+          right.unshift([x + spread * (.7 + r() * .42), yy + (r() - .5) * 9]);
+        }
+        shape(c, [...left, [x, base + 12], ...right], color, null);
+        brush(c, x, top + 14, -2, height * .9, '#bdc6a0', 1.2, .12);
+      }
+      function trunk(c, x, topX, topY, width, seed, color) {
+        const r = rng(seed);
+        const points = [
+          [x - width * .69, 905], [x - width * .46, 717], [x - width * .42, 562],
+          [lerp(x, topX, .54) - width * .36, 389], [topX - width * .51, topY],
+          [topX + width * .48, topY - 8], [lerp(x, topX, .55) + width * .32, 382],
+          [x + width * .4, 550], [x + width * .53, 738], [x + width * .78, 905]
+        ];
+        shape(c, points, color, 'rgba(26,53,49,.3)', 2.6);
+        shape(c, [[x - width * .39, 900], [x - width * .29, 618], [lerp(x, topX, .6) - width * .27, 372], [topX - width * .3, topY + 8], [topX - width * .08, topY + 8], [lerp(x, topX, .58) - width * .08, 370], [x - width * .12, 630], [x - width * .09, 900]], '#879a76', null);
+        for (let i = 0; i < 55; i++) {
+          const yy = topY + 35 + r() * (880 - topY), xx = lerp(topX, x, (yy - topY) / (900 - topY)) + (r() - .5) * width * .65;
+          brush(c, xx, yy, (r() - .5) * 12, 13 + r() * 40, r() > .55 ? '#2d554c' : '#c0b88a', .7 + r() * 2.8, .17 + r() * .28);
+        }
+        for (let i = 0; i < 19; i++) {
+          const yy = 250 + r() * 590, xx = lerp(topX, x, (yy - topY) / (900 - topY)) + (r() - .5) * width * .58;
+          brush(c, xx, yy, 5 + r() * 18, -3 - r() * 9, '#426955', 2 + r() * 4, .34);
+        }
+      }
+      function branch(c, pts, width, color) {
+        for (let i = 0; i < pts.length - 1; i++) stroke(c, [pts[i], pts[i + 1]], color, Math.max(2, width * (1 - i / pts.length * .75)));
+        stroke(c, pts.map(p => [p[0] + 3, p[1] - 2]), '#a4a681', Math.max(1, width * .13), .38);
+      }
+      function fern(c, x, y, scale, seed, tint = '#486d56') {
+        const r = rng(seed), lean = (r() - .5) * 40 * scale;
+        stroke(c, [[x, y], [x + lean * .45, y - 35 * scale], [x + lean, y - 93 * scale]], tint, 1.8 * scale, .9);
+        for (let i = 0; i < 11; i++) {
+          const q = i / 11, yy = y - (15 + q * 74) * scale, xx = x + lean * (.13 + q * .81);
+          const s = (1 - q * .7) * scale, a = 17 * s;
+          shape(c, [[xx, yy], [xx - a * 1.35, yy - 11 * s], [xx - a * .91, yy - 16 * s], [xx - 2 * s, yy - 4 * s]], tint, null);
+          shape(c, [[xx, yy - 3 * s], [xx + a * 1.35, yy - 16 * s], [xx + a * .8, yy - 18 * s], [xx + 1 * s, yy - 6 * s]], i % 3 ? tint : '#789568', null);
+        }
+      }
+      function flower(c, x, y, scale, color) {
+        stroke(c, [[x, y + 8 * scale], [x, y]], '#648462', Math.max(.7, scale));
+        for (let i = 0; i < 5; i++) {
+          const a = i * Math.PI * 2 / 5;
+          ellipse(c, x + Math.cos(a) * 3.8 * scale, y + Math.sin(a) * 3.8 * scale, 2.7 * scale, 1.9 * scale, color);
+        }
+        ellipse(c, x, y, 1.8 * scale, 1.8 * scale, '#d49d59');
+      }
+      function stone(c, x, y, scale, seed) {
+        c.save(); c.translate(x,y); c.scale(scale,scale);
+        shape(c, [[-52,3],[-40,-25],[-12,-37],[28,-28],[47,-8],[54,12],[-52,13]], '#506d62', '#2b4d46', 2);
+        shape(c, [[-40,-25],[-12,-37],[28,-28],[43,-9],[10,-14],[-22,-8],[-49,7]], '#8d9f88', null);
+        shape(c, [[-22,-8],[10,-14],[42,-9],[49,10],[-12,11]], '#5b7568', null);
+        stroke(c, [[-34,-21],[-10,-31],[14,-25]], '#c1bf9a', 1.3, .55);
+        mossClump(c, -14, -30, .48, seed);
+        c.restore();
+      }
+      function cloud(c, x, y, width, height, seed) {
+        const r = rng(seed), pts = [];
+        for (let i = 0; i < 16; i++) pts.push([x + i / 15 * width, y - Math.sin(i / 15 * Math.PI) * height * (.53 + r() * .5) + (r() - .5) * 13]);
+        for (let i = 15; i >= 0; i--) pts.push([x + i / 15 * width, y + 14 + Math.sin(i / 15 * Math.PI) * height * .3 + (r() - .5) * 9]);
+        shape(c, pts, '#e9e4c7', null);
+        for (let i = 0; i < 25; i++) brush(c, x + r() * width, y + (r() - .5) * height, 20 + r() * 85, (r() - .5) * 9, r() > .45 ? '#fff0cb' : '#a9c2ad', 1 + r() * 5, .16 + r() * .3);
+      }
+
+      function paintForest(c) {
+        let g = c.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#9fbfbc'); g.addColorStop(.27, '#d8dfbf'); g.addColorStop(.59, '#efddb0'); g.addColorStop(1, '#536b60');
+        c.fillStyle = g; c.fillRect(0, 0, W, H);
+        let sun = c.createRadialGradient(1150, 255, 15, 1150, 255, 510);
+        sun.addColorStop(0, 'rgba(255,247,205,.92)'); sun.addColorStop(.24, 'rgba(255,228,160,.58)'); sun.addColorStop(1, 'rgba(255,231,181,0)');
+        c.fillStyle = sun; c.fillRect(560, 0, 1040, 760);
+        const r = rng(131);
+        for (let i = 0; i < 120; i++) brush(c, r() * W, 110 + r() * 375, 35 + r() * 145, -5 - r() * 19, '#fff4d1', 1 + r() * 6, .04 + r() * .09);
+        cloud(c, 665, 265, 310, 43, 91);
+        cloud(c, 1203, 394, 315, 45, 92);
+
+        shape(c, [[0,488],[85,462],[176,484],[286,426],[392,457],[515,393],[622,437],[742,385],[865,431],[951,361],[1080,418],[1184,363],[1323,426],[1446,391],[1600,462],[1600,720],[0,720]], '#99afa0', null);
+        shape(c, [[0,545],[98,495],[218,526],[348,468],[464,496],[579,458],[707,503],[819,460],[940,500],[1041,458],[1178,510],[1291,463],[1411,503],[1542,472],[1600,507],[1600,720],[0,720]], '#74958b', null);
+        for (let i = 0; i < 65; i++) distantFir(c, i * 27 - 10 + r() * 22, 605 + r() * 55, 55 + r() * 135, 9 + r() * 20, i * 89 + 19, i % 3 ? '#739687' : '#86a495');
+        for (let i = 0; i < 380; i++) brush(c, r()*W, 420+r()*220, 8+r()*56, -3-r()*12, i%3 ? '#d0d8b9' : '#496e65', .7+r()*3.5, .035+r()*.12);
+        // Broken, transparent sunbeams are painted into the distant air rather than laid over the robot.
+        shape(c, [[1210,0],[1260,0],[972,778],[849,790]], 'rgba(255,240,181,.13)', null);
+        shape(c, [[1290,0],[1322,0],[1172,680],[1103,708]], 'rgba(255,241,184,.09)', null);
+        shape(c, [[1095,0],[1125,0],[633,725],[580,729]], 'rgba(255,242,193,.07)', null);
+        let haze = c.createLinearGradient(0, 470, 0, 755);
+        haze.addColorStop(0, 'rgba(234,241,214,0)'); haze.addColorStop(.35, 'rgba(244,238,202,.22)'); haze.addColorStop(1, 'rgba(242,230,192,0)');
+        c.fillStyle = haze; c.fillRect(0, 470, W, 290);
+
+        trunk(c, 324, 270, -65, 55, 401, '#526e60');
+        trunk(c, 1265, 1340, -70, 67, 402, '#4d7168');
+        trunk(c, 191, 91, -120, 118, 403, '#385950');
+        trunk(c, 1481, 1537, -110, 131, 404, '#34544d');
+        branch(c, [[251,377],[330,272],[425,206],[532,174]], 22, '#385b50');
+        branch(c, [[1439,362],[1357,288],[1250,211],[1168,169]], 24, '#375a50');
+        branch(c, [[144,245],[260,212],[346,166]], 17, '#36564c');
+        branch(c, [[1522,201],[1428,174],[1351,112]], 19, '#36564c');
+        for (let i = 0; i < 16; i++) canopy(c, 50 + r() * 505, -38 + r() * 227, 70 + r() * 115, 38 + r() * 80, i % 3 ? '#355c50' : '#416b57', i * 31 + 500, i % 4 === 0);
+        for (let i = 0; i < 15; i++) canopy(c, 1195 + r() * 430, -39 + r() * 241, 75 + r() * 110, 40 + r() * 86, i % 3 ? '#355b52' : '#4d755c', i * 43 + 550, i % 4 === 1);
+        canopy(c, 410, 328, 172, 100, '#486d57', 699, true);
+        canopy(c, 1380, 320, 175, 123, '#426d5a', 700, true);
+        canopy(c, 1537, 515, 133, 173, '#426754', 701);
+        canopy(c, 77, 510, 153, 170, '#446a55', 702);
+
+        shape(c, [[0,670],[99,659],[227,681],[325,662],[432,690],[543,676],[660,710],[741,696],[861,715],[966,686],[1060,705],[1182,671],[1313,682],[1440,650],[1600,678],[1600,900],[0,900]], '#55745f', null);
+        shape(c, [[0,742],[139,724],[263,751],[366,738],[468,770],[574,742],[718,782],[839,761],[977,783],[1110,737],[1256,751],[1382,710],[1600,732],[1600,900],[0,900]], '#496750', null);
+        let light = c.createRadialGradient(965, 712, 20, 965, 712, 590);
+        light.addColorStop(0, 'rgba(236,208,128,.40)'); light.addColorStop(.5, 'rgba(204,191,119,.12)'); light.addColorStop(1, 'rgba(219,203,128,0)');
+        c.fillStyle = light; c.fillRect(330, 520, 1270, 380);
+        stone(c, 481, 706, .76, 800);
+        stone(c, 1130, 720, 1.02, 801);
+        stone(c, 1360, 694, .58, 802);
+        stone(c, 299, 760, .93, 803);
+        const ground = rng(555);
+        for (let i = 0; i < 1450; i++) {
+          const x = ground() * W, y = 664 + ground() * 243;
+          brush(c, x, y, 3 + ground() * 27, -1 - ground() * 8, ground() > .64 ? '#b1ae79' : (ground() > .48 ? '#264e49' : '#78916b'), .7 + ground() * 2.8, .16 + ground() * .35);
+        }
+        for (let i = 0; i < 85; i++) {
+          const x = ground() * W, y = 693 + ground() * 205;
+          if (x > 590 && x < 1050 && y < 785) continue;
+          fern(c, x, y, .25 + ground() * .65, 2000 + i, i % 3 ? '#385c4b' : '#719166');
+        }
+        for (let i = 0; i < 130; i++) {
+          const x = ground() * W, y = 695 + ground() * 211;
+          if (x > 580 && x < 1045 && y < 781) continue;
+          flower(c, x, y, .38 + ground() * .58, i % 5 ? '#efdfb1' : '#d7b0a3');
+        }
+        paper(c, 992, 21000, .075);
+      }
+
+      function paintForeground(c) {
+        const r = rng(714);
+        shape(c, [[0,900],[0,746],[64,754],[112,778],[177,769],[230,814],[323,800],[377,853],[452,864],[489,900]], '#294b43', null);
+        shape(c, [[1600,900],[1600,709],[1546,731],[1498,747],[1459,748],[1387,780],[1332,770],[1268,827],[1164,848],[1120,900]], '#28483f', null);
+        for (let i = 0; i < 53; i++) {
+          let x = i < 25 ? r() * 470 : 1160 + r() * 440, y = 797 + r() * 124;
+          fern(c, x, y, .45 + r() * .85, i * 71 + 32, i % 3 ? '#244f45' : '#426d52');
+        }
+        for (let i = 0; i < 230; i++) {
+          const x = r() * W, y = 810 + r() * 125;
+          brush(c, x, y, (r() - .45) * 12, -6 - r() * 40, r() > .58 ? '#77956b' : '#254a40', .7 + r() * 2.4, .33 + r() * .48);
+        }
+        for (let i = 0; i < 55; i++) flower(c, r() * W, 837 + r() * 66, .55 + r() * .65, i % 4 ? '#eee1bd' : '#e0b3a5');
+        paper(c, 611, 4500, .11);
+      }
+
+      function paintSky(c) {
+        let g = c.createLinearGradient(0, 0, 1430, 850);
+        g.addColorStop(0, '#91b9bb'); g.addColorStop(.38, '#cbd7bd'); g.addColorStop(.75, '#f7d99b'); g.addColorStop(1, '#fff0bc');
+        c.fillStyle = g; c.fillRect(0, 0, W, H);
+        let sun = c.createRadialGradient(1223, 350, 12, 1223, 350, 660);
+        sun.addColorStop(0, 'rgba(255,251,216,1)'); sun.addColorStop(.19, 'rgba(255,240,174,.74)'); sun.addColorStop(.62, 'rgba(255,226,166,.19)'); sun.addColorStop(1, 'rgba(255,226,166,0)');
+        c.fillStyle = sun; c.fillRect(500, 0, 1100, 900);
+        shape(c, [[1090,0],[1132,0],[525,900],[418,900]], 'rgba(255,249,201,.15)', null);
+        shape(c, [[1339,0],[1380,0],[985,900],[915,900]], 'rgba(255,249,201,.12)', null);
+        cloud(c, 100, 274, 433, 65, 211);
+        cloud(c, 587, 161, 448, 58, 212);
+        cloud(c, 1111, 548, 387, 57, 213);
+        cloud(c, 369, 685, 377, 53, 214);
+        const r = rng(816);
+        for (let i = 0; i < 300; i++) brush(c, r() * W, r() * H, 8 + r() * 79, (r() - .5) * 11, r() > .6 ? '#fdf2d0' : '#83aeb0', .5 + r() * 2.5, .04 + r() * .14);
+        // The canopy frames a deliberately open patch of dawn sky.
+        trunk(c, 64, -40, -250, 141, 808, '#355b54');
+        trunk(c, 1571, 1669, -265, 148, 809, '#355952');
+        branch(c, [[0,470],[187,392],[304,339],[414,314]], 27, '#2c514a');
+        branch(c, [[1600,495],[1445,383],[1301,321],[1206,304]], 24, '#31574c');
+        for (let i = 0; i < 14; i++) canopy(c, r() * 365 - 60, -60 + r() * 290, 72 + r() * 124, 48 + r() * 92, i % 2 ? '#31594e' : '#3c6a57', 1200 + i);
+        for (let i = 0; i < 13; i++) canopy(c, 1330 + r() * 340, -53 + r() * 300, 78 + r() * 122, 45 + r() * 91, i % 2 ? '#31594e' : '#416c59', 1300 + i);
+        canopy(c, 28, 690, 191, 210, '#31584b', 1411);
+        canopy(c, 1551, 749, 157, 229, '#31594c', 1412);
+        paper(c, 1083, 17000, .073);
+      }
+
+      const forest = makeLayer(), foreground = makeLayer(), sky = makeLayer();
+      paintForest(forest.getContext('2d'));
+      paintForeground(foreground.getContext('2d'));
+      paintSky(sky.getContext('2d'));
+
+      function weather(c, bounds, seed, count = 32) {
+        const r = rng(seed); c.save();
+        for (let i = 0; i < count; i++) {
+          const x = bounds[0] + r() * bounds[2], y = bounds[1] + r() * bounds[3];
+          const color = r() > .6 ? rust : (r() > .46 ? '#304c49' : '#e5d7ac');
+          brush(c, x, y, -1 + r() * 11, -3 + r() * 5, color, .55 + r() * 2.1, .24 + r() * .49);
+          if (r() > .86) brush(c, x + 3, y + 2, 2 + r() * 5, 3 + r() * 10, '#485b4c', 1, .42);
+          if (r() > .89) {
+            const s=2+r()*4;
+            shape(c, [[x-s,y],[x-s*.2,y-s*.8],[x+s,y-s*.3],[x+s*.5,y+s*.7]], r()>.35 ? '#92684d' : '#e3d5ad', null);
+          }
+        }
+        c.restore();
+      }
+      function plate(c, points, fill, shadowPoints, seed, bounds, count = 30) {
+        shape(c, points, fill, ink, 3.6);
+        c.save(); trace(c, points); c.clip();
+        if (shadowPoints) shape(c, shadowPoints, '#607572', null);
+        weather(c, bounds, seed, count);
+        c.restore();
+        if (points.length > 3) stroke(c, [points[1],points[2]], '#ecdfbd', 1.05, .36);
+      }
+      function rivet(c, x, y, size = 3) {
+        shape(c, [[x - size, y - 1],[x - 1, y - size],[x + size, y - size * .35],[x + size * .7, y + size],[x - size * .5, y + size]], '#3a5551', '#c3b88c', .7);
+      }
+      function mossClump(c, x, y, scale, seed) {
+        const r = rng(seed);
+        shape(c, [[x - 30 * scale,y + 5 * scale],[x - 25 * scale,y - 4 * scale],[x - 14 * scale,y - 7 * scale],[x - 5 * scale,y - 15 * scale],[x + 12 * scale,y - 8 * scale],[x + 24 * scale,y - 11 * scale],[x + 32 * scale,y + 6 * scale]], '#42674e', '#2e5146', 1.2);
+        for (let i = 0; i < 19; i++) {
+          const bx = x + (r() - .5) * 51 * scale, by = y - r() * 11 * scale;
+          stroke(c, [[bx, by + 2 * scale],[bx + (r() - .5) * 8 * scale, by - (5 + r() * 14) * scale]], r() > .45 ? '#90a66e' : '#567a51', .8 + r() * 1.2);
+        }
+      }
+      function vine(c, points, seed) {
+        const r = rng(seed);
+        c.beginPath(); c.moveTo(points[0][0], points[0][1]);
+        c.bezierCurveTo(points[1][0], points[1][1], points[2][0], points[2][1], points[3][0], points[3][1]);
+        c.strokeStyle = '#365d49'; c.lineWidth = 3; c.lineCap = 'round'; c.stroke();
+        for (let i = 0; i < 5; i++) {
+          const q = (i + 1) / 6;
+          const x = (1-q)**3*points[0][0] + 3*(1-q)**2*q*points[1][0] + 3*(1-q)*q*q*points[2][0] + q**3*points[3][0];
+          const y = (1-q)**3*points[0][1] + 3*(1-q)**2*q*points[1][1] + 3*(1-q)*q*q*points[2][1] + q**3*points[3][1];
+          const side = r() > .5 ? 1 : -1;
+          shape(c, [[x,y],[x + side * (10 + r() * 8),y - 8],[x + side * 12,y + 4]], i % 2 ? '#6c8c59' : '#4e7853', '#3d634c', .7);
+        }
+      }
+      function joint(c, x, y, radius) {
+        shape(c, [[x-radius,y-7],[x-radius*.62,y-radius],[x+radius*.5,y-radius*.85],[x+radius,y-5],[x+radius*.83,y+radius*.69],[x+4,y+radius],[x-radius*.73,y+radius*.56]], '#344e4b', ink, 3);
+        shape(c, [[x-8,y-6],[x+3,y-10],[x+10,y-1],[x+5,y+9],[x-7,y+7]], '#a38766', '#25433f', 1.7);
+        rivet(c, x, y, 2.5);
+      }
+      function segment(c, a, b, topWidth, bottomWidth, seed, dark = false) {
+        const length = Math.hypot(b.x-a.x, b.y-a.y), angle = Math.atan2(b.y-a.y, b.x-a.x) - Math.PI / 2;
+        c.save(); c.translate(a.x, a.y); c.rotate(angle);
+        shape(c, [[-topWidth*.3,-9],[topWidth*.32,-12],[bottomWidth*.38,length+10],[-bottomWidth*.38,length+11]], '#334f4c', ink, 3);
+        const points = [[-topWidth*.48,-12],[-topWidth*.1,-20],[topWidth*.37,-15],[topWidth*.58,10],[topWidth*.48,length*.32],[bottomWidth*.54,length*.72],[bottomWidth*.37,length-2],[bottomWidth*.12,length+12],[-bottomWidth*.45,length+9],[-bottomWidth*.61,length*.69],[-topWidth*.54,length*.28]];
+        plate(c, points, dark ? '#8ca498' : pale, [[-topWidth*.49,-10],[-topWidth*.08,-10],[-bottomWidth*.02,length*.73],[-bottomWidth*.43,length+9],[-bottomWidth*.65,length*.7]], seed, [-topWidth*.55,-15,topWidth*1.1,length+25], 36);
+        stroke(c, [[topWidth*.27,4],[topWidth*.39,length*.24],[bottomWidth*.31,length*.67]], '#e1dcc0', 2.1, .8);
+        shape(c, [[-topWidth*.32,length*.29],[topWidth*.35,length*.31],[topWidth*.25,length*.4],[-topWidth*.37,length*.37]], '#455e58', ink, 1.5);
+        shape(c, [[-bottomWidth*.33,length*.71],[-bottomWidth*.24,length*.77],[bottomWidth*.23,length*.74],[bottomWidth*.27,length*.68]], '#a86e4e', null);
+        rivet(c, topWidth*.34, length*.16, 3);
+        rivet(c, -bottomWidth*.23, length*.84, 2.5);
+        c.restore();
+      }
+      function foot(c, x, y, side, seed) {
+        c.save(); c.translate(x, y); c.scale(side, 1);
+        plate(c, [[-34,-40],[13,-45],[50,-17],[72,0],[55,17],[-61,17],[-75,7],[-62,-16]], '#aebda7', [[-59,-15],[-30,-35],[-3,-18],[14,10],[-59,16],[-75,6]], seed, [-80,-45,155,65], 30);
+        shape(c, [[-68,7],[52,9],[64,15],[46,22],[-63,21],[-75,13]], '#344f49', ink, 2.6);
+        stroke(c, [[-11,-36],[22,-16],[38,-4]], '#e1dbc0', 2);
+        mossClump(c, -37, -38, .4, seed+1);
+        c.restore();
+      }
+      function pelvis(c, p) {
+        c.save(); c.translate(p.hip.x, p.hip.y);
+        shape(c, [[-99,-71],[-59,-83],[59,-84],[98,-59],[101,19],[52,58],[-43,59],[-103,13]], '#3d5752', ink, 4);
+        plate(c, [[-92,-63],[-49,-68],[-23,-18],[-42,35],[-87,22],[-105,-2]], '#a7b6a1', [[-94,-62],[-63,-65],[-55,15],[-88,22],[-105,-2]], 1101, [-108,-72,95,115]);
+        plate(c, [[37,-69],[92,-56],[104,-5],[85,34],[39,35],[18,-16]], '#b6c3a7', [[38,-69],[62,-63],[55,18],[40,35],[18,-16]], 1102, [10,-70,100,115]);
+        plate(c, [[-33,-53],[32,-55],[44,9],[6,42],[-32,9]], '#abb9a3', [[-33,-53],[-12,-49],[-8,26],[-31,9]], 1103, [-35,-55,80,100], 20);
+        shape(c, [[-20,-12],[0,-19],[18,-11],[13,15],[-10,17]], '#8d7658', ink, 2);
+        rivet(c, -80, -37); rivet(c, 79, -36);
+        mossClump(c, -75, -60, .55, 1120);
+        flower(c, -77, -73, .6, '#eadbbd');
+        c.restore();
+      }
+      function torso(c, p, glow) {
+        c.save(); c.translate(p.chest.x, p.chest.y); c.rotate(p.torsoAngle || 0);
+        shape(c, [[-119,-100],[-65,-126],[20,-119],[101,-94],[132,-32],[118,50],[72,105],[-40,112],[-111,54],[-135,-18]], '#354f4c', ink, 5);
+        shape(c, [[-84,-103],[-34,-130],[51,-126],[98,-100],[84,-74],[-93,-73]], '#485e56', ink, 2);
+        shape(c, [[-83,-116],[-25,-125],[11,-106],[-52,-90]], '#b4c0a5', ink, 2.4);
+        plate(c, [[-119,-78],[-67,-107],[-11,-76],[-17,-32],[-62,10],[-106,7],[-132,-23]], '#b9c6ab', [[-120,-76],[-82,-91],[-62,-56],[-69,-1],[-107,7],[-132,-23]], 1201, [-135,-110,128,128], 54);
+        plate(c, [[-111,14],[-66,18],[-25,2],[-12,69],[-42,108],[-99,65]], '#afbea5', [[-111,14],[-79,27],[-66,79],[-99,65]], 1202, [-115,0,110,110], 38);
+        plate(c, [[18,-83],[83,-94],[124,-36],[114,15],[67,14],[26,-30]], '#c8cbb0', [[19,-83],[53,-88],[69,-27],[68,14],[26,-30]], 1203, [13,-100,115,123], 49);
+        plate(c, [[61,27],[112,24],[106,58],[68,106],[10,92],[21,47]], '#b7c3a8', [[21,47],[54,52],[65,88],[68,106],[10,92]], 1204, [9,20,110,90], 32);
+        shape(c, [[-23,-54],[11,-64],[38,-43],[43,49],[7,86],[-30,49]], '#344c47', ink, 3.7);
+        shape(c, [[-16,-39],[10,-51],[31,-32],[31,29],[4,63],[-19,32]], '#9b7756', ink, 2.2);
+        if (glow > .04) {
+          const light = c.createRadialGradient(4, 4, 3, 4, 4, 100);
+          light.addColorStop(0, `rgba(255,242,174,${glow * .75})`);
+          light.addColorStop(.31, `rgba(255,197,105,${glow * .32})`);
+          light.addColorStop(1, 'rgba(255,201,124,0)');
+          c.fillStyle = light; c.fillRect(-100,-100,205,210);
+        }
+        shape(c, [[4,-37],[24,-22],[24,25],[3,50],[-16,25],[-15,-20]], glow > .09 ? '#e3a45e' : '#565b4e', ink, 2.8);
+        shape(c, [[3,-27],[17,-14],[17,20],[3,39],[-8,21],[-7,-13]], glow > .09 ? `rgba(255,238,163,${.37 + glow * .63})` : '#6b6656', null);
+        stroke(c, [[-96,-69],[-64,-85],[-22,-63]], '#e6e0bd', 2.2, .82);
+        stroke(c, [[76,-75],[104,-33],[96,-7]], '#f3e2b8', 2.8, .86);
+        stroke(c, [[-100,43],[-68,58],[-44,87]], '#d9d1ad', 1.9, .67);
+        for (const pt of [[-84,-38],[94,-45],[-68,75],[78,65]]) rivet(c, pt[0], pt[1], 3);
+        shape(c, [[-110,-33],[-93,-44],[-80,-23],[-103,-16]], '#a35e44', null);
+        shape(c, [[90,44],[104,36],[98,63],[81,75]], '#a36b4b', null);
+        mossClump(c, -84, -102, .72, 1230);
+        mossClump(c, 85, -88, .4, 1231);
+        vine(c, [[-107,-77],[-150,-31],[-96,75],[-126,131]], 1211);
+        vine(c, [[83,-85],[120,-53],[89,49],[103,139]], 1212);
+        c.restore();
+      }
+      function shoulder(c, point, side, tree) {
+        c.save(); c.translate(point.x, point.y); c.scale(side, 1);
+        shape(c, [[-57,-27],[-29,-66],[34,-69],[77,-30],[78,23],[37,53],[-45,45],[-79,12]], '#314e4a', ink, 4);
+        plate(c, [[-61,-31],[-35,-61],[28,-72],[73,-35],[65,6],[24,24],[-43,15],[-79,-4]], '#b3c2a8', [[-61,-32],[-35,-60],[-8,-60],[-18,10],[-43,15],[-79,-4]], tree ? 1301 : 1302, [-82,-75,160,105], 55);
+        plate(c, [[-44,25],[25,32],[64,12],[68,34],[27,60],[-40,51],[-64,33]], '#8fa797', [[-44,25],[-4,38],[27,60],[-40,51],[-64,33]], tree ? 1311 : 1312, [-70,10,145,52], 24);
+        shape(c, [[-6,-48],[32,-56],[45,-36],[4,-27]], '#ded9b7', null);
+        stroke(c, [[-53,-28],[-31,-51],[12,-61]], '#e7dcc0', 2.6);
+        stroke(c, [[10,-36],[25,-40],[31,-33]], '#697c6b', 1.7, .75);
+        stroke(c, [[13,-29],[33,-31]], '#697c6b', 1.2, .65);
+        shape(c, [[43,-39],[59,-31],[51,-11],[36,-13]], '#a46e4c', null);
+        rivet(c, 42, 10, 3.3);
+        mossClump(c, -27, -62, .8, tree ? 1330 : 1331);
+        mossClump(c, 36, -65, .57, tree ? 1332 : 1333);
+        flower(c, -31, -82, .64, '#f1dfbd');
+        flower(c, 30, -78, .48, '#dfa9a0');
+        vine(c, [[56,-35],[89,19],[68,85],[99,135]], tree ? 1341 : 1342);
+        if (tree) {
+          branch(c, [[-21,-65],[-37,-103],[-63,-147],[-59,-190]], 11, '#665e45');
+          branch(c, [[-54,-134],[-96,-143],[-122,-161]], 7, '#665e45');
+          branch(c, [[-62,-160],[-31,-179],[-14,-208]], 5, '#665e45');
+          canopy(c, -69, -179, 42, 29, '#66865e', 1337, true);
+          canopy(c, -112, -167, 34, 22, '#557a55', 1338, true);
+          canopy(c, -18, -213, 29, 20, '#789463', 1339, true);
+        }
+        c.restore();
+      }
+      function head(c, p, glow) {
+        c.save(); c.translate(p.head.x, p.head.y); c.rotate(p.headAngle || 0);
+        shape(c, [[-34,58],[-34,92],[31,91],[39,52]], '#374d4a', ink, 3.5);
+        shape(c, [[-80,-69],[-105,-107],[-101,-33],[-74,-16]], '#6b8277', ink, 3.2);
+        shape(c, [[61,-70],[89,-115],[93,-36],[72,-6]], '#7f9380', ink, 3.2);
+        shape(c, [[-52,-76],[-20,-109],[30,-101],[67,-76],[80,-18],[66,44],[37,79],[-39,73],[-72,38],[-81,-23]], '#344e4b', ink, 4.7);
+        plate(c, [[-72,-62],[-43,-90],[-7,-103],[-12,-55],[-42,-24],[-76,-18]], '#aebea9', [[-72,-62],[-43,-90],[-32,-82],[-43,-26],[-76,-18]], 1401, [-80,-108,76,100], 39);
+        plate(c, [[4,-102],[37,-94],[69,-65],[79,-20],[45,-16],[16,-52]], '#c8cbb0', [[5,-101],[26,-95],[33,-49],[45,-16],[16,-52]], 1402, [0,-105,85,95], 38);
+        shape(c, [[-42,-87],[-7,-103],[36,-93],[26,-61],[-22,-57]], '#d2cfad', ink, 2.3);
+        shape(c, [[-10,-101],[5,-111],[16,-101],[9,-60],[-4,-58]], '#8d9d8b', ink, 1.8);
+        shape(c, [[-79,-21],[-43,-30],[-9,-23],[10,-22],[47,-32],[79,-16],[68,14],[25,21],[-35,22],[-71,10]], '#294442', ink, 3.5);
+        shape(c, [[-65,-13],[-33,-14],[-17,-6],[-49,0],[-68,-4]], glow > .12 ? '#c77e48' : '#556e66', null);
+        shape(c, [[17,-5],[42,-17],[68,-11],[64,-1],[31,2]], glow > .12 ? '#da9555' : '#60746a', null);
+        if (glow > .12) {
+          c.save(); c.shadowColor = '#ffe0a1'; c.shadowBlur = 13 * glow;
+          shape(c, [[-60,-11],[-35,-11],[-19,-5],[-49,-2]], `rgba(255,239,172,${glow})`, null);
+          shape(c, [[23,-4],[43,-13],[64,-9],[61,-2],[30,1]], `rgba(255,240,179,${glow})`, null);
+          c.restore();
+        }
+        plate(c, [[-46,20],[-13,9],[14,10],[47,17],[40,55],[13,77],[-30,70],[-54,46]], '#a6b7a4', [[-46,20],[-18,13],[-14,51],[-30,70],[-54,46]], 1403, [-58,10,110,70], 32);
+        shape(c, [[-15,14],[15,15],[22,40],[10,59],[-11,57],[-22,39]], '#758b7e', ink, 2.2);
+        shape(c, [[-51,46],[-22,64],[11,70],[39,55],[31,71],[0,82],[-33,76]], '#405e57', ink, 2.3);
+        for (let i = 0; i < 4; i++) stroke(c, [[-41+i*8,56+i*2],[-32+i*8,64+i*2]], '#273f3d', 1.8);
+        stroke(c, [[25,-83],[53,-66],[59,-45]], '#f1dfbb', 2.8, .85);
+        shape(c, [[-62,-66],[-52,-72],[-42,-67],[-47,-48],[-65,-49]], '#98694d', null);
+        rivet(c, -67, 26, 2.5); rivet(c, 64, 29, 2.5);
+        mossClump(c, -53, -88, .44, 1430);
+        c.restore();
+      }
+
+      const poses = {
+        kneel: { head:{x:796,y:382}, chest:{x:785,y:515}, hip:{x:770,y:644}, shoulderL:{x:652,y:480}, shoulderR:{x:907,y:493}, elbowL:{x:605,y:590}, elbowR:{x:969,y:600}, handL:{x:586,y:709}, handR:{x:1010,y:700}, kneeL:{x:679,y:723}, kneeR:{x:876,y:713}, footL:{x:586,y:782}, footR:{x:969,y:783}, headAngle:.12, torsoAngle:.07 },
+        brace: { head:{x:808,y:344}, chest:{x:796,y:477}, hip:{x:786,y:623}, shoulderL:{x:652,y:443}, shoulderR:{x:926,y:456}, elbowL:{x:608,y:555}, elbowR:{x:992,y:561}, handL:{x:565,y:690}, handR:{x:1040,y:680}, kneeL:{x:700,y:716}, kneeR:{x:894,y:705}, footL:{x:610,y:789}, footR:{x:984,y:789}, headAngle:.08, torsoAngle:.045 },
+        half: { head:{x:821,y:285}, chest:{x:810,y:422}, hip:{x:804,y:581}, shoulderL:{x:666,y:390}, shoulderR:{x:941,y:393}, elbowL:{x:611,y:512}, elbowR:{x:1004,y:515}, handL:{x:594,y:641}, handR:{x:1050,y:630}, kneeL:{x:711,y:694}, kneeR:{x:911,y:689}, footL:{x:635,y:790}, footR:{x:986,y:791}, headAngle:.015, torsoAngle:.015 },
+        stand: { head:{x:831,y:215}, chest:{x:819,y:353}, hip:{x:818,y:532}, shoulderL:{x:683,y:319}, shoulderR:{x:957,y:322}, elbowL:{x:627,y:453}, elbowR:{x:1022,y:456}, handL:{x:616,y:604}, handR:{x:1020,y:607}, kneeL:{x:736,y:663}, kneeR:{x:914,y:660}, footL:{x:673,y:794}, footR:{x:987,y:793}, headAngle:-.09, torsoAngle:0 },
+        launch: { head:{x:868,y:198}, chest:{x:849,y:341}, hip:{x:844,y:530}, shoulderL:{x:708,y:302}, shoulderR:{x:989,y:306}, elbowL:{x:655,y:434}, elbowR:{x:1054,y:439}, handL:{x:663,y:555}, handR:{x:1067,y:558}, kneeL:{x:779,y:666}, kneeR:{x:925,y:661}, footL:{x:743,y:792}, footR:{x:967,y:793}, headAngle:-.19, torsoAngle:-.05 }
+      };
+      const posePoints = ['head','chest','hip','shoulderL','shoulderR','elbowL','elbowR','handL','handR','kneeL','kneeR','footL','footR'];
+      function mixPose(a, b, n) {
+        const out = { headAngle:lerp(a.headAngle,b.headAngle,n), torsoAngle:lerp(a.torsoAngle,b.torsoAngle,n) };
+        posePoints.forEach(k => out[k] = { x:lerp(a[k].x,b[k].x,n), y:lerp(a[k].y,b[k].y,n) });
+        return out;
+      }
+      function poseAt(t) {
+        const q = Math.floor(t * 12) / 12;
+        if (q < 8.73) return poses.kneel;
+        if (q < 9.3) return mixPose(poses.kneel, poses.brace, ease((q-8.73)/.57));
+        if (q < 9.76) return poses.brace;
+        if (q < 10.82) return mixPose(poses.brace, poses.half, ease((q-9.76)/1.06));
+        if (q < 11.2) return poses.half;
+        if (q < 12.55) return mixPose(poses.half, poses.stand, ease((q-11.2)/1.35));
+        if (q < 15.44) return poses.stand;
+        if (q < 16.08) return mixPose(poses.stand, poses.launch, ease((q-15.44)/.64));
+        return poses.launch;
+      }
+      function coreAt(t) {
+        if (t < 4.95) return 0;
+        if (t < 6.15) return .18 + ((Math.floor(t*8)%4 === 0) ? .27 : .05);
+        if (t < 7.2) return .37 + .32 * ease((t-6.15)/1.05);
+        return .79 + .11 * Math.sin(Math.floor(t*12)/12 * 5.6);
+      }
+      function robot(c, p, glow) {
+        const hipL = {x:p.hip.x-61,y:p.hip.y+16}, hipR = {x:p.hip.x+65,y:p.hip.y+14};
+        segment(c, hipR, p.kneeR, 91, 74, 1501, true);
+        joint(c, p.kneeR.x, p.kneeR.y, 38);
+        segment(c, p.kneeR, {x:p.footR.x,y:p.footR.y-33}, 75, 68, 1502, true);
+        foot(c, p.footR.x, p.footR.y, 1, 1503);
+        segment(c, hipL, p.kneeL, 95, 77, 1504);
+        joint(c, p.kneeL.x, p.kneeL.y, 38);
+        segment(c, p.kneeL, {x:p.footL.x,y:p.footL.y-35}, 77, 71, 1505);
+        foot(c, p.footL.x, p.footL.y, -1, 1506);
+        segment(c, p.shoulderR, p.elbowR, 95, 70, 1510, true);
+        joint(c, p.elbowR.x, p.elbowR.y, 31);
+        segment(c, p.elbowR, p.handR, 79, 59, 1511, true);
+        joint(c, p.handR.x, p.handR.y, 22);
+        pelvis(c, p);
+        shape(c, [[p.chest.x-44,p.chest.y+79],[p.chest.x+52,p.chest.y+78],[p.hip.x+59,p.hip.y-43],[p.hip.x-56,p.hip.y-42]], '#374f49', ink, 3.5);
+        for (let i=0;i<3;i++) stroke(c, [[p.hip.x-35,p.hip.y-35+i*11],[p.hip.x+38,p.hip.y-37+i*11]], '#8b9178', 3, .62);
+        torso(c, p, glow);
+        segment(c, p.shoulderL, p.elbowL, 100, 76, 1512);
+        joint(c, p.elbowL.x, p.elbowL.y, 33);
+        segment(c, p.elbowL, p.handL, 83, 64, 1513);
+        joint(c, p.handL.x, p.handL.y, 23);
+        shoulder(c, p.shoulderR, 1, false);
+        shoulder(c, p.shoulderL, -1, true);
+        head(c, p, glow);
+        vine(c, [[p.shoulderL.x-34,p.shoulderL.y+27],[p.shoulderL.x-82,p.shoulderL.y+109],[p.elbowL.x-3,p.elbowL.y+56],[p.handL.x-33,p.handL.y+55]], 1561);
+        vine(c, [[p.shoulderR.x+48,p.shoulderR.y+8],[p.shoulderR.x+70,p.shoulderR.y+92],[p.elbowR.x+9,p.elbowR.y+64],[p.handR.x+38,p.handR.y+57]], 1562);
+      }
+
+      function bird(c, x, y, s, flap = 0, facing = -1) {
+        c.save(); c.translate(x,y); c.scale(s * facing, s);
+        const wing = flap ? -17 : -3;
+        shape(c, [[-13,-2],[-27,wing-7],[-12,wing+1],[-2,-6],[8,-5],[16,2],[6,8],[-7,9],[-19,5]], '#2d4848', '#203a39', 1.15);
+        shape(c, [[-4,2],[8,1],[13,5],[4,9]], '#aa9872', null);
+        shape(c, [[14,1],[21,3],[14,5]], '#b78d5e', null);
+        ellipse(c, 9, -2, 1.2, 1.2, '#f6e5bd');
+        stroke(c, [[-4,7],[-2,13]], '#4a4e3d', 1);
+        c.restore();
+      }
+      const leaves = Array.from({length: 105}, (_,i) => { const r=rng(8000+i*27); return {x:r()*W,y:60+r()*630, delay:r()*4, speed:28+r()*93, drift:(r()-.5)*150, size:2+r()*6, phase:r()*6.28, color:['#b9a064','#a6a35f','#637e57','#e0c177'][i%4]}; });
+      const debris = Array.from({length: 90}, (_,i) => { const r=rng(9200+i*43); return {x:570+r()*480,y:330+r()*275, vx:(r()-.5)*140, vy:-20-r()*130, size:1+r()*5, delay:r()*1.8, type:i%4}; });
+      function leaf(c, x, y, size, angle, color) {
+        c.save(); c.translate(x,y); c.rotate(angle);
+        shape(c, [[-size,0],[0,-size*.48],[size*1.13,0],[size*.13,size*.57]], color, '#476b52', .55);
+        stroke(c, [[-size*.8,0],[size*.8,0]], '#e8d094', .5, .65);
+        c.restore();
+      }
+      function forestLeaves(c, t) {
+        const q = Math.floor(t*12)/12;
+        leaves.forEach((l,i) => {
+          let age = q - (i < 45 ? 8.5 : 15.15) - l.delay;
+          if (age < 0) return;
+          let x = l.x + (i < 45 ? l.drift : l.drift + age*110) + Math.sin(age*2+l.phase)*17;
+          let y = l.y + age*l.speed + Math.sin(age*2.8+l.phase)*10;
+          if (y > 920 || x < -30 || x > 1630) return;
+          leaf(c,x,y,l.size,age*1.25+l.phase,l.color);
+        });
+      }
+      function fallingSoil(c, t) {
+        const q = Math.floor(t*12)/12;
+        debris.forEach(d => {
+          const age = q - 8.65 - d.delay;
+          if (age < 0 || age > 3.6) return;
+          let x = d.x + age*d.vx, y = d.y + age*d.vy + 170*age*age;
+          if (y > 885) return;
+          if (d.type === 0) leaf(c,x,y,d.size+2,age*4,'#5b7953');
+          else ellipse(c,x,y,d.size,d.size*.6,d.type===1 ? '#685f48' : '#8e7556',.8);
+        });
+      }
+      function birdsInForest(c,t,p) {
+        const q = Math.floor(t*12)/12;
+        if (t >= 1.1 && t < 3.2) {
+          const a = ease(clamp((q-1.1)/2.1,0,1));
+          bird(c,lerp(1238,p.shoulderR.x+23,a),lerp(221,p.shoulderR.y-68,a)-Math.sin(a*Math.PI)*64,.9,Math.floor(q*11)%2);
+        } else if (t >= 3.2 && t < 7.7) {
+          bird(c,p.shoulderR.x+23,p.shoulderR.y-68,.88,t > 7.1 ? Math.floor(q*11)%2 : 0);
+        } else if (t >= 7.7 && t < 12) {
+          const a=q-7.7;
+          bird(c,p.shoulderR.x+23+a*61,p.shoulderR.y-70-a*106-Math.sin(a*4)*8,.86,Math.floor(q*12)%2);
+        }
+        if (t > 9.2 && t < 18.3) {
+          for (let i=0;i<17;i++) {
+            const delay=i*.18, age=q-9.2-delay;
+            if (age < 0) continue;
+            const left=i<9, x=(left ? 160+i*35 : 1400-(i-9)*32)+(left ? age*48 : -age*60), y=340+(i%4)*25-age*(72+i%5*14);
+            if (y < -40) continue;
+            bird(c,x,y,.49+(i%4)*.12,Math.floor(q*10+i)%2,left ? 1 : -1);
+          }
+        }
+      }
+      function engineFlames(c,p,power) {
+        if (power <= 0) return;
+        const q=Math.floor(power*10);
+        c.save(); c.globalCompositeOperation='screen';
+        [p.footL,p.footR].forEach((ft,i) => {
+          let x=ft.x+(-1+i*2)*12, y=ft.y+14, length=power*(112+(i%2)*17);
+          const bloom=c.createRadialGradient(x,y+length*.36,4,x,y+length*.36,105+power*75);
+          bloom.addColorStop(0,`rgba(255,232,155,${.28*power})`); bloom.addColorStop(1,'rgba(255,231,170,0)');
+          c.fillStyle=bloom; c.fillRect(x-175,y-30,350,length+230);
+          shape(c, [[x-29,y-6],[x-47,y+length*.35],[x-15,y+length*.7],[x-5,y+length+q*3],[x+18,y+length*.58],[x+39,y+length*.27],[x+24,y-6]], '#eac078', null);
+          shape(c, [[x-17,y],[x-24,y+length*.38],[x-3,y+length*.74],[x+9,y+length*.42],[x+19,y]], '#fff0b1', null);
+        });
+        c.restore();
+      }
+      function forestTrail(c, t) {
+        const age=clamp(Math.floor((t-16.1)*12)/12,0,3.45), a=clamp(age/2.8,0,1);
+        c.save(); c.lineCap='round';
+        c.beginPath(); c.moveTo(855,806);
+        for(let i=1;i<=28;i++) {
+          const u=age*i/28;
+          c.lineTo(855+47*u-Math.sin(i/28*Math.PI)*24,806-75*u-100*u*u);
+        }
+        c.strokeStyle=`rgba(218,228,206,${.11+.13*a})`; c.lineWidth=176; c.stroke();
+        c.strokeStyle=`rgba(255,235,164,${.24+.22*a})`; c.lineWidth=66; c.stroke();
+        c.strokeStyle=`rgba(255,250,206,${.29+.34*a})`; c.lineWidth=13; c.stroke();
+        for(let i=0;i<10;i++) {
+          let y=750-i*79, x=855+Math.sin(i*.76)*50+i*8;
+          if(y<806-75*age-100*age*age) continue;
+          brush(c,x-35,y,19+i*3,-33,'#e8e8cb',3+i%3,.14+a*.1);
+        }
+        c.restore();
+      }
+      function wind(c,t) {
+        if (t<14.8 || t>19.6) return;
+        const q=Math.floor(t*12)/12, r=rng(3002);
+        for(let i=0;i<74;i++) {
+          let x=(r()*W+(q-14.8)*(85+i%6*20))%W, y=300+r()*530;
+          if (Math.abs(x-850)<170 && y<700) continue;
+          brush(c,x,y,15+r()*68,-3-r()*13,i%3?'#f3e3b9':'#c3d5ba',.7+r()*2,.07+r()*.2);
+        }
+      }
+      function bentGrass(c,t) {
+        if(t<15 || t>19.55) return;
+        const q=Math.floor(t*12)/12, r=rng(5209), force=clamp((t-15)/1.2,0,1);
+        for(let i=0;i<125;i++) {
+          let x=r()*W, y=815+r()*100, h=9+r()*37, bend=(19+r()*29)*force;
+          c.beginPath(); c.moveTo(x,y); c.quadraticCurveTo(x+bend*.34,y-h*.72,x+bend+Math.sin(q*8+i)*3,y-h);
+          c.strokeStyle=i%3 ? '#81986c' : '#b7ad72'; c.lineWidth=.6+r()*1.65; c.globalAlpha=.25+r()*.42; c.stroke();
+        }
+        c.globalAlpha=1;
+      }
+      function skyTrail(c,t) {
+        const a=clamp(Math.floor((t-19.5)*12)/12/4,0,1), endX=1010+240*a, endY=426-301*a;
+        c.save(); c.lineCap='round'; c.lineJoin='round';
+        c.beginPath(); c.moveTo(249,988); c.bezierCurveTo(386,752,335,675,529,671); c.bezierCurveTo(681,669,722,499,895,462); c.bezierCurveTo(953,438,endX-39,endY+60,endX,endY);
+        c.strokeStyle='rgba(218,231,216,.25)'; c.lineWidth=179; c.stroke();
+        c.strokeStyle='rgba(255,245,197,.34)'; c.lineWidth=91; c.stroke();
+        c.strokeStyle='rgba(255,240,167,.64)'; c.lineWidth=29; c.stroke();
+        c.strokeStyle='rgba(255,255,225,.87)'; c.lineWidth=7; c.stroke();
+        const r=rng(6114);
+        for(let i=0;i<60;i++) {
+          let x=290+r()*800, y=710-(x-290)*.36+(r()-.5)*115;
+          brush(c,x,y,15+r()*39,-4-r()*16,i%3?'#fff5d0':'#b8d1c3',1+r()*3,.15+r()*.24);
+        }
+        c.restore();
+      }
+      function skyLeaves(c,t) {
+        const q=Math.floor(t*12)/12, r=rng(2240);
+        for(let i=0;i<75;i++) {
+          let x=r()*W, y=r()*H, phase=r()*6.28, speed=13+r()*46, size=2+r()*6;
+          let age=q-19.5;
+          x += Math.sin(age*1.3+phase)*30+age*(i%3? -14:23);
+          y += age*speed;
+          if(y>930) y-=1050;
+          leaf(c,x,y,size,phase+age*1.5,i%3?'#78926b':'#dac17b');
+        }
+        for(let i=0;i<8;i++) {
+          let age=q-19.5;
+          bird(c,190+i*33+age*32,170+i%3*24-age*27,.5+i%3*.12,Math.floor(q*9+i)%2,1);
+        }
+      }
+      function forestMist(c,t) {
+        const drift=Math.sin(Math.floor(t*12)/12*.4)*23;
+        let g=c.createLinearGradient(0,580,0,810);
+        g.addColorStop(0,'rgba(235,240,216,0)'); g.addColorStop(.42,'rgba(235,239,214,.15)'); g.addColorStop(1,'rgba(221,231,203,0)');
+        c.fillStyle=g; c.fillRect(0,580,W,230);
+        shape(c,[[-80,648],[132+drift,624],[376+drift,632],[530,651],[715,649],[936,662],[1160,638],[1390,650],[1680,624],[1680,690],[-80,704]],'rgba(239,239,211,.075)',null);
+      }
+      function groundShadow(c) {
+        c.save(); c.globalAlpha=.26;
+        shape(c, [[529,786],[580,773],[665,781],[738,771],[819,780],[903,767],[980,785],[1083,788],[1111,801],[992,811],[894,804],[791,815],[682,805],[569,808]], '#243e39', null);
+        const r=rng(1781);
+        for(let i=0;i<45;i++) brush(c,540+r()*540,777+r()*30,12+r()*48,(r()-.5)*4,'#203c36',1+r()*3,.15+r()*.3);
+        c.restore();
+      }
+
+      function drawForest(t) {
+        const close=t>=4.65 && t<7.55;
+        ctx.save();
+        if (close) {
+          const scale=1.77;
+          ctx.translate(800-835*scale,450-450*scale); ctx.scale(scale,scale);
+        } else if (t>8.5 && t<16.2) {
+          const q=Math.floor(t*12)/12;
+          const strength=t>15.1 ? 4.1 : t<12.5 ? 1.6 : .15;
+          ctx.translate(Math.sin(q*28)*strength,Math.cos(q*22)*strength*.55);
+        }
+        ctx.drawImage(forest,0,0);
+        const p=poseAt(t), glow=coreAt(t);
+        if(t<16.1) {
+          groundShadow(ctx);
+          robot(ctx,p,glow);
+        } else {
+          forestTrail(ctx,t);
+          const age=Math.floor((t-16.1)*12)/12;
+          const dy=75*age+100*age*age, dx=age*47;
+          if(t<19.2) {
+            ctx.save(); ctx.translate(dx,-dy); ctx.translate(850,420); ctx.scale(Math.max(.68,1-age*.095),Math.max(.68,1-age*.095)); ctx.translate(-850,-420);
+            engineFlames(ctx,poses.launch,Math.min(1,.55+age*.5));
+            robot(ctx,poses.launch,glow);
+            ctx.restore();
+          }
+        }
+        if(t>14.65 && t<16.1) engineFlames(ctx,p,clamp((t-14.65)/1.45,0,1)*.76);
+        birdsInForest(ctx,t,p);
+        fallingSoil(ctx,t);
+        forestLeaves(ctx,t);
+        wind(ctx,t);
+        forestMist(ctx,t);
+        ctx.drawImage(foreground,0,0);
+        bentGrass(ctx,t);
+        if(t>15.6 && t<17.6) {
+          const a=clamp((t-15.6)/.45,0,1)*clamp((17.6-t)/1.15,0,1);
+          const flare=ctx.createRadialGradient(833,771,30,833,771,540);
+          flare.addColorStop(0,`rgba(255,248,205,${a*.51})`); flare.addColorStop(1,'rgba(255,238,184,0)');
+          ctx.fillStyle=flare; ctx.fillRect(280,230,1120,670);
+        }
+        ctx.restore();
+      }
+      function drawSky(t) {
+        ctx.drawImage(sky,0,0);
+        skyTrail(ctx,t);
+        const q=Math.floor(t*12)/12, age=q-19.5;
+        if(age<4.8) {
+          const x=1010+age*60, y=424-age*75, scale=Math.max(.15,.34-age*.043);
+          ctx.save(); ctx.translate(x,y); ctx.rotate(.19); ctx.scale(scale,scale); ctx.translate(-850,-390);
+          engineFlames(ctx,poses.launch,.85);
+          robot(ctx,poses.launch,.95);
+          ctx.restore();
+        }
+        skyLeaves(ctx,t);
+        if(t>25) {
+          let veil=ctx.createLinearGradient(0,0,0,H);
+          veil.addColorStop(0,'rgba(255,248,213,0)'); veil.addColorStop(1,`rgba(255,244,204,${(t-25)/3*.11})`);
+          ctx.fillStyle=veil; ctx.fillRect(0,0,W,H);
+        }
+      }
+      function render(t) {
+        ctx.clearRect(0,0,W,H);
+        const position=window.innerWidth/window.innerHeight<.85 && t>=19.55 ? '73% center' : '50% center';
+        if(canvas.style.objectPosition!==position) canvas.style.objectPosition=position;
+        if(t<19.55) drawForest(t); else drawSky(t);
+        if(t>19.36 && t<19.78) {
+          const flash=1-Math.abs(t-19.57)/.21;
+          ctx.fillStyle=`rgba(255,249,221,${clamp(flash,0,1)*.74})`;
+          ctx.fillRect(0,0,W,H);
+        }
+      }
+
+      let audio=null, soundOn=false;
+      function startAudio() {
+        if(audio) return;
+        const AudioContext=window.AudioContext || window.webkitAudioContext;
+        if(!AudioContext) return;
+        const ac=new AudioContext(), buffer=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate), data=buffer.getChannelData(0);
+        const r=rng(75921);
+        for(let i=0;i<data.length;i++) data[i]=(r()*2-1)*.6;
+        const noise=ac.createBufferSource(); noise.buffer=buffer; noise.loop=true;
+        const filter=ac.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=390;
+        const windGain=ac.createGain(); windGain.gain.value=.016;
+        noise.connect(filter); filter.connect(windGain); windGain.connect(ac.destination); noise.start();
+        const drone=ac.createOscillator(); drone.type='triangle'; drone.frequency.value=49;
+        const droneFilter=ac.createBiquadFilter(); droneFilter.type='lowpass'; droneFilter.frequency.value=170;
+        const droneGain=ac.createGain(); droneGain.gain.value=0;
+        drone.connect(droneFilter); droneFilter.connect(droneGain); droneGain.connect(ac.destination); drone.start();
+        audio={ac,filter,windGain,drone,droneGain};
+      }
+      function updateAudio(t) {
+        if(!audio || !soundOn) return;
+        const now=audio.ac.currentTime, rising=t>7.5 && t<16.1, launch=t>14.7 && t<20.8;
+        audio.windGain.gain.setTargetAtTime(launch?.075:.021,now,.22);
+        audio.filter.frequency.setTargetAtTime(launch?900:410,now,.22);
+        audio.droneGain.gain.setTargetAtTime(launch?.13:rising?.064:.006,now,.24);
+        audio.drone.frequency.setTargetAtTime(launch?67:rising?51:42,now,.3);
+      }
+
+      const playButton=document.getElementById('play'), playIcon=document.getElementById('play-icon');
+      const scrub=document.getElementById('scrub'), progress=document.getElementById('progress'), scrubHead=document.getElementById('scrub-head');
+      const timeDisplay=document.getElementById('time'), opening=document.getElementById('opening'), soundButton=document.getElementById('sound');
+      const frameQuery=new URLSearchParams(window.location.search).get('frame');
+      const stillFrame=frameQuery!==null && Number.isFinite(Number(frameQuery)) ? clamp(Number(frameQuery),0,DURATION) : null;
+      let time=stillFrame!==null?stillFrame:reducedMotion?12.9:0;
+      let playing=stillFrame===null&&!reducedMotion, previous=null, dragging=false;
+      function stamp(n) { return `00:${String(Math.floor(n)).padStart(2,'0')}`; }
+      function updateControls() {
+        const percent=time/DURATION*100;
+        progress.style.width=`${percent}%`; scrubHead.style.left=`${percent}%`;
+        scrub.setAttribute('aria-valuenow',String(Math.round(time)));
+        scrub.setAttribute('aria-valuetext',`${stamp(time)} of 00:28`);
+        timeDisplay.textContent=`${stamp(time)} / 00:28`;
+        playButton.setAttribute('aria-label',playing?'Pause animation':'Play animation');
+        playIcon.setAttribute('d',playing?'M5 4h5v16H5zM14 4h5v16h-5z':'M6 3v18l15-9z');
+        opening.style.opacity=time<.4?'1':time<3.8?String(1-ease((time-.4)/3.4)):'0';
+      }
+      function togglePlay() {
+        if(time>=DURATION-.02) time=0;
+        playing=!playing;
+        if(audio && soundOn) { if(playing) audio.ac.resume(); else audio.ac.suspend(); }
+        updateControls();
+      }
+      function seekFromPointer(e) {
+        const rect=scrub.getBoundingClientRect();
+        time=clamp((e.clientX-rect.left)/rect.width*DURATION,0,DURATION);
+        render(time); updateControls(); updateAudio(time);
+      }
+      playButton.addEventListener('click',togglePlay);
+      canvas.addEventListener('click',togglePlay);
+      document.getElementById('restart').addEventListener('click',()=>{time=0;playing=true;if(audio&&soundOn)audio.ac.resume();render(time);updateControls();});
+      scrub.addEventListener('pointerdown',e=>{dragging=true;scrub.setPointerCapture(e.pointerId);seekFromPointer(e);});
+      scrub.addEventListener('pointermove',e=>{if(dragging)seekFromPointer(e);});
+      scrub.addEventListener('pointerup',()=>{dragging=false;});
+      scrub.addEventListener('pointercancel',()=>{dragging=false;});
+      scrub.addEventListener('keydown',e=>{
+        if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='Home'||e.key==='End') {
+          e.preventDefault();
+          time=e.key==='Home'?0:e.key==='End'?DURATION:clamp(time+(e.key==='ArrowRight'?1:-1),0,DURATION);
+          render(time);updateControls();
+        }
+      });
+      soundButton.addEventListener('click',()=>{
+        if(!audio)startAudio();
+        if(!audio){soundButton.textContent='SOUND UNAVAILABLE';return;}
+        soundOn=!soundOn; soundButton.textContent=soundOn?'SOUND ON':'SOUND OFF';
+        soundButton.setAttribute('aria-label',soundOn?'Turn sound off':'Turn sound on');
+        if(soundOn&&playing)audio.ac.resume();else audio.ac.suspend();
+      });
+      document.getElementById('save').addEventListener('click',()=>{
+        render(time);
+        const link=document.createElement('a'); link.download=`the-forest-remembers-${String(Math.round(time*12)).padStart(3,'0')}.png`;
+        link.href=canvas.toDataURL('image/png'); link.click();
+      });
+      document.addEventListener('keydown',e=>{
+        if(e.target===scrub || e.altKey || e.ctrlKey || e.metaKey) return;
+        if(e.code==='Space'){e.preventDefault();togglePlay();}
+        if(e.key==='m'||e.key==='M')soundButton.click();
+        if(e.key==='r'||e.key==='R')document.getElementById('restart').click();
+        if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();time=clamp(time+(e.key==='ArrowRight'?2:-2),0,DURATION);render(time);updateControls();}
+      });
+      document.addEventListener('visibilitychange',()=>{previous=null;});
+      function tick(now) {
+        const before=time;
+        if(previous!==null&&playing&&!dragging) {
+          time=Math.min(DURATION,time+Math.min((now-previous)/1000,.1));
+          if(time>=DURATION){playing=false;if(audio)audio.ac.suspend();}
+        }
+        previous=now;
+        if(playing||time!==before){render(time);updateControls();updateAudio(time);}
+        requestAnimationFrame(tick);
+      }
+      render(time);updateControls();requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

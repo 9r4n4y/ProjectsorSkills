@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Forgotten Guardian</title>
+<style>
+:root{
+  --ink:#1b140f;
+  --metal:#6d7d72;
+  --metal-d:#4c5c53;
+  --metal-sh:#333f39;
+  --metal-hi:#dde6da;
+  --metal-deep:#232c27;
+  --rust:#8a5236;
+  --rust-l:#b97748;
+  --moss:#5f7d49;
+  --moss-d:#3c5430;
+  --moss-l:#93af6a;
+  --gold:#ffd27a;
+  --gold-hot:#fff3cf;
+  --sky1:#0c0e1f; --sky2:#1c2242; --sky3:#272142;
+  --dsky1:#241a3a; --dsky2:#5a3b61; --dsky3:#9c5366; --dsky4:#e2794b; --dsky5:#ffce85;
+  --forest1:#182a1d; --forest2:#223326; --forest3:#30482f; --forest4:#46633f;
+  --ground1:#3c4c2d; --ground2:#232e1a;
+  --mist:#f4ead2;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;}
+.stage-wrap{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;background:#000;}
+.stage{position:relative;width:100%;aspect-ratio:16/9;max-height:100vh;max-width:177.78vh;background:#05060a;overflow:hidden;}
+svg#scene{width:100%;height:100%;display:block;}
+
+/* ---------- ambient / idle loops ---------- */
+.star{animation:starTwinkle 3.6s ease-in-out infinite;}
+@keyframes starTwinkle{0%,100%{opacity:.25;}50%{opacity:.85;}}
+.ray{fill:var(--gold);opacity:.1;filter:url(#softBlur);mix-blend-mode:screen;animation:rayIdle 7s ease-in-out infinite;}
+@keyframes rayIdle{0%,100%{opacity:.08;}50%{opacity:.16;}}
+.mist-shape{fill:var(--mist);filter:url(#mistBlur);opacity:.28;animation:mistDrift 22s ease-in-out infinite alternate;}
+.mist-shape:nth-child(2){animation-duration:27s;opacity:.22;}
+.mist-shape:nth-child(3){animation-duration:19s;opacity:.33;}
+@keyframes mistDrift{0%{transform:translateX(-40px);}100%{transform:translateX(50px);}}
+.sapling{transform-origin:380px 170px;animation:saplingSway 4.4s ease-in-out infinite;}
+@keyframes saplingSway{0%,100%{transform:rotate(-1.6deg);}50%{transform:rotate(2deg);}}
+.foliage{transform-origin:center;animation:foliageSway 6s ease-in-out infinite;}
+.foliage.b{animation-duration:7.2s;animation-delay:-2s;}
+.foliage.c{animation-duration:5.4s;animation-delay:-4s;}
+@keyframes foliageSway{0%,100%{transform:rotate(-0.8deg);}50%{transform:rotate(1deg);}}
+.bird-wing{transform-origin:7px 3px;animation:wingFlap .62s steps(1,end) infinite;}
+@keyframes wingFlap{0%,49%{transform:rotate(-8deg);}50%,100%{transform:rotate(20deg);}}
+.grass-tuft{transform-origin:bottom center;animation:grassSway 3.6s ease-in-out infinite;}
+@keyframes grassSway{0%,100%{transform:rotate(-1deg) scale(var(--s,1));}50%{transform:rotate(1.4deg) scale(var(--s,1));}}
+
+/* ---------- generated particles ---------- */
+@keyframes particleFall{
+  0%{ transform:translate(var(--sx),var(--sy)) rotate(0deg); opacity:.95;}
+  25%{ transform:translate(calc(var(--sx) + var(--sway)*0.3), calc(var(--sy) + (var(--ey) - var(--sy))*0.25)) rotate(calc(var(--rot)*0.4)); opacity:.95;}
+  55%{ transform:translate(calc(var(--sx) - var(--sway)*0.25), calc(var(--sy) + (var(--ey) - var(--sy))*0.55)) rotate(calc(var(--rot)*-0.5)); opacity:.9;}
+  80%{ transform:translate(calc(var(--sx) + var(--sway)*0.55), calc(var(--sy) + (var(--ey) - var(--sy))*0.8)) rotate(calc(var(--rot)*0.85)); opacity:.75;}
+  100%{ transform:translate(calc(var(--sx) + var(--sway)), var(--ey)) rotate(var(--rot)); opacity:0;}
+}
+
+/* ---------- base states (pre-ignition) ---------- */
+.robot-eyes{opacity:0;}
+.robot-core-glow{opacity:0;}
+.thruster-flame{opacity:0;transform:scaleY(.3);transform-origin:0px 0px;}
+.rim-light{opacity:.08;}
+.speed-lines{opacity:0;}
+#beamCore,#beamGlow{opacity:0;}
+#robotRig{transform:translate(0px,0px);}
+.rg-torso-rotator{transform:rotate(9deg);}
+.rg-armB-rotator{transform:rotate(0deg);}
+.rg-head-rotator{transform:rotate(0deg);}
+.rg-legs{transform-origin:280px 760px;transform:scaleY(1);}
+
+/* ============ PHASE 1 : light-grows ============ */
+.stage.phase-1 .sky-dawn{animation:fadeTo1 4.6s ease-in forwards;}
+.stage.phase-1 .sky-night{animation:fadeTo0 4.6s ease-in forwards;}
+.stage.phase-1 #stars{animation:fadeTo0 3.4s ease-in forwards;}
+.stage.phase-1 .sun-disc{animation:sunRise 4.6s ease-in forwards;}
+.stage.phase-1 .ray{animation:rayGrow 4.6s ease-in forwards;}
+.stage.phase-1 .rim-light{animation:rimGrow 4.6s ease-in forwards;}
+@keyframes fadeTo1{to{opacity:1;}}
+@keyframes fadeTo0{to{opacity:0;}}
+@keyframes sunRise{0%{opacity:.1;}100%{opacity:.85;}}
+@keyframes rayGrow{0%{opacity:.08;}100%{opacity:.4;}}
+@keyframes rimGrow{0%{opacity:.08;}100%{opacity:.55;}}
+
+/* ============ PHASE 2 : core-ignites ============ */
+.stage.phase-core .robot-core-glow{animation:coreIgnite 6s steps(14,end) infinite;}
+@keyframes coreIgnite{
+  0%{opacity:0;} 4%{opacity:.5;} 7%{opacity:.05;} 11%{opacity:.6;} 15%{opacity:.15;}
+  20%{opacity:.75;} 30%{opacity:.55;} 40%{opacity:.85;} 55%{opacity:.7;}
+  70%{opacity:.9;} 85%{opacity:.75;} 100%{opacity:.88;}
+}
+
+/* ============ PHASE 3 : tremor ============ */
+.stage.phase-tremor #artRoot{animation:shake 1.3s steps(9,end) 1;}
+@keyframes shake{
+  0%{transform:translate(0,0);} 11%{transform:translate(-5px,2px);} 22%{transform:translate(4px,-3px);}
+  33%{transform:translate(-6px,1px);} 44%{transform:translate(5px,3px);} 55%{transform:translate(-3px,-2px);}
+  66%{transform:translate(4px,2px);} 77%{transform:translate(-2px,0);} 100%{transform:translate(0,0);}
+}
+.stage.phase-tremor .vine-face,.stage.phase-tremor .vine-armB{animation:vineSnap 1s steps(6,end) forwards;}
+@keyframes vineSnap{
+  0%{transform:translate(0,0) rotate(0);opacity:1;} 30%{transform:translate(2px,2px) rotate(-3deg);opacity:1;}
+  60%{transform:translate(-3px,10px) rotate(8deg);opacity:.6;} 100%{transform:translate(-10px,40px) rotate(28deg);opacity:0;}
+}
+.stage.phase-tremor .soil-mound{animation:soilCrumble 1.8s steps(5,end) forwards;}
+@keyframes soilCrumble{0%{opacity:1;transform:translateY(0) scale(1);}100%{opacity:.25;transform:translateY(8px) scale(.9);}}
+.stage.phase-tremor #bird{offset-path:path('M646,232 C592,186 505,156 405,148 C305,140 195,146 105,170');offset-rotate:auto;animation:birdFly 1.5s ease-in forwards;}
+.stage.phase-tremor .bird-wing{animation-duration:.16s;}
+@keyframes birdFly{0%{offset-distance:0%;opacity:1;}88%{opacity:1;}100%{offset-distance:100%;opacity:0;}}
+
+/* ============ PHASE 4 : rising ============ */
+.stage.phase-rising .rg-legs{animation:legsRise 5.2s steps(9,end) forwards;}
+@keyframes legsRise{
+  0%{transform:scaleY(1) translateY(0);} 15%{transform:scaleY(1.02) translateY(-4px);}
+  30%{transform:scaleY(1.05) translateY(-8px);} 45%{transform:scaleY(1.09) translateY(-18px);}
+  60%{transform:scaleY(1.07) translateY(-26px);} 75%{transform:scaleY(1.14) translateY(-40px);}
+  90%{transform:scaleY(1.12) translateY(-52px);} 100%{transform:scaleY(1.18) translateY(-62px);}
+}
+.stage.phase-rising #robotRig{animation:bodyRise 5.2s steps(10,end) forwards;}
+@keyframes bodyRise{
+  0%{transform:translate(0px,0px);} 12%{transform:translate(-2px,-8px);} 25%{transform:translate(1px,-4px);}
+  38%{transform:translate(-2px,-40px);} 50%{transform:translate(2px,-34px);} 62%{transform:translate(-2px,-82px);}
+  75%{transform:translate(1px,-76px);} 88%{transform:translate(-1px,-122px);} 100%{transform:translate(0px,-130px);}
+}
+.stage.phase-rising .rg-torso-rotator{animation:torsoRise 5.2s steps(9,end) forwards;}
+@keyframes torsoRise{0%{transform:rotate(9deg);}40%{transform:rotate(6deg);}70%{transform:rotate(2deg);}100%{transform:rotate(0deg);}}
+.stage.phase-rising .rg-armB-rotator{animation:armPush 2.6s steps(7,end) forwards;}
+@keyframes armPush{0%{transform:rotate(0deg);}30%{transform:rotate(-5deg);}60%{transform:rotate(-14deg);}100%{transform:rotate(-16deg);}}
+.stage.phase-rising .leg-dust{animation:dustPuff 2s ease-out forwards;}
+@keyframes dustPuff{0%{opacity:0;transform:scale(.4);}20%{opacity:.5;}100%{opacity:0;transform:scale(2.6);}}
+
+/* ============ PHASE 5 : standing ============ */
+.stage.phase-standing .rg-head-rotator{animation:headLift 1.7s steps(6,end) forwards;}
+@keyframes headLift{0%{transform:rotate(0deg);}100%{transform:rotate(-23deg);}}
+.stage.phase-standing .robot-eyes{animation:eyesOpen 1.5s steps(5,end) forwards;}
+@keyframes eyesOpen{0%{opacity:0;}30%{opacity:.4;}50%{opacity:.1;}70%{opacity:.8;}100%{opacity:1;}}
+.stage.phase-standing .rg-armB-rotator{animation:armSettle 1.6s steps(5,end) forwards;}
+@keyframes armSettle{0%{transform:rotate(-16deg);}100%{transform:rotate(-9deg);}}
+
+/* ============ PHASE 6 : ignition ============ */
+.stage.phase-ignition .thruster-flame{animation:thrusterIgnite 2.1s steps(10,end) forwards;}
+@keyframes thrusterIgnite{
+  0%{opacity:0;transform:scaleY(.3);} 15%{opacity:.6;transform:scaleY(.6);} 25%{opacity:.1;transform:scaleY(.4);}
+  40%{opacity:.8;transform:scaleY(.9);} 55%{opacity:.55;transform:scaleY(.7);}
+  70%{opacity:.9;transform:scaleY(1.1);} 100%{opacity:1;transform:scaleY(1.2);}
+}
+.stage.phase-ignition .robot-core-glow{animation:coreFlare 2s steps(8,end) forwards;}
+@keyframes coreFlare{0%{opacity:.85;}100%{opacity:1;filter:brightness(1.3);}}
+.stage.phase-ignition .ray{animation:rayFlare 1.8s ease-out forwards;}
+@keyframes rayFlare{0%{opacity:.4;}100%{opacity:.7;}}
+.stage.phase-ignition .mist-shape{animation:mistSwept 1.6s ease-in forwards;}
+@keyframes mistSwept{0%{opacity:.3;}100%{opacity:.04;transform:translateX(220px) scaleX(1.6);}}
+.stage.phase-ignition .foliage,.stage.phase-ignition .grass-tuft{animation:gustBend .5s steps(3,end) infinite alternate;}
+@keyframes gustBend{0%{transform:rotate(-7deg);}100%{transform:rotate(10deg);}}
+.stage.phase-ignition .speed-lines{animation:speedFlash .7s steps(4,end) forwards;}
+@keyframes speedFlash{0%{opacity:0;}30%{opacity:.6;}60%{opacity:.15;}100%{opacity:.5;}}
+
+/* ============ PHASE 7 : launch ============ */
+.stage.phase-launch #robotRig{animation:bodyLaunch 2.6s steps(5,end) forwards;}
+@keyframes bodyLaunch{
+  0%{transform:translate(0px,-130px) scale(1);}
+  25%{transform:translate(40px,-340px) scale(.92) rotate(-3deg);}
+  50%{transform:translate(110px,-680px) scale(.72) rotate(-6deg);}
+  75%{transform:translate(190px,-1050px) scale(.5) rotate(-8deg);}
+  100%{transform:translate(260px,-1450px) scale(.3) rotate(-9deg);}
+}
+.stage.phase-launch .thruster-flame{animation:thrusterBlast 2.6s steps(6,end) forwards;}
+@keyframes thrusterBlast{0%{opacity:1;transform:scaleY(1.2);}100%{opacity:1;transform:scaleY(2.4);}}
+.stage.phase-launch #beamCore,.stage.phase-launch #beamGlow{animation:beamDraw 2.8s steps(16,end) forwards;}
+@keyframes beamDraw{0%{opacity:.9;stroke-dashoffset:100;}100%{opacity:.85;stroke-dashoffset:0;}}
+.stage.phase-launch .mist-shape{animation:mistBlast 2.4s ease-out forwards;}
+@keyframes mistBlast{0%{opacity:.25;}100%{opacity:0;transform:translateX(340px) scaleX(2.2);}}
+.stage.phase-launch #cameraRig{animation:camFollow 3.6s ease-in forwards;}
+@keyframes camFollow{0%{transform:translate(0,0) scale(1);}100%{transform:translate(-40px,120px) scale(1.14);}}
+
+/* ============ PHASE 8 : aftermath ============ */
+.stage.phase-after #robotRig{animation:robotGone .1s linear forwards;animation-delay:2s;}
+@keyframes robotGone{to{opacity:0;}}
+.stage.phase-after #beamCore,.stage.phase-after #beamGlow{animation:beamFade 5s ease-out forwards;}
+@keyframes beamFade{0%{opacity:.85;}100%{opacity:.08;}}
+.stage.phase-after .mist-shape{animation:mistReturn 5s ease-in forwards;}
+@keyframes mistReturn{0%{opacity:0;transform:translateX(0);}100%{opacity:.3;transform:translateX(-20px);}}
+.stage.phase-after #cameraRig{animation:camSettle 5s ease-out forwards;}
+@keyframes camSettle{0%{transform:translate(-40px,120px) scale(1.14);}100%{transform:translate(0,40px) scale(1.04);}}
+.stage.phase-after .foliage,.stage.phase-after .grass-tuft{animation:foliageSway 6s ease-in-out infinite;}
+.stage.phase-after .speed-lines{animation:fadeTo0 2s ease-out forwards;}
+
+/* ---------- overlays ---------- */
+.grain{position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay;opacity:.08;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  background-size:170px 170px;animation:grainShift 1s steps(4) infinite;}
+@keyframes grainShift{0%{background-position:0 0;}25%{background-position:-22px 12px;}50%{background-position:16px -14px;}75%{background-position:-12px -22px;}100%{background-position:0 0;}}
+.vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 54% 56%, transparent 38%, rgba(0,0,0,.6) 100%);}
+.colorgrade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(160deg, rgba(255,190,120,.06), rgba(40,20,60,.1) 60%);mix-blend-mode:soft-light;}
+.replay-btn{position:absolute;right:3%;bottom:5%;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,230,190,.5);
+  background:rgba(10,8,14,.45);color:#ffe9c2;font-size:20px;line-height:42px;text-align:center;cursor:pointer;
+  opacity:0;pointer-events:none;transition:opacity 1s ease;backdrop-filter:blur(2px);}
+.replay-btn.show{opacity:.85;pointer-events:auto;}
+.replay-btn:hover{opacity:1;}
+</style>
+</head>
+<body>
+<div class="stage-wrap">
+  <div class="stage" id="stage">
+    <svg id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="dawnGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--dsky1)"/>
+          <stop offset="32%" stop-color="var(--dsky2)"/>
+          <stop offset="58%" stop-color="var(--dsky3)"/>
+          <stop offset="80%" stop-color="var(--dsky4)"/>
+          <stop offset="100%" stop-color="var(--dsky5)"/>
+        </linearGradient>
+        <linearGradient id="nightGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--sky1)"/>
+          <stop offset="55%" stop-color="var(--sky2)"/>
+          <stop offset="100%" stop-color="var(--sky3)"/>
+        </linearGradient>
+        <linearGradient id="groundGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--ground1)"/>
+          <stop offset="100%" stop-color="var(--ground2)"/>
+        </linearGradient>
+        <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff6da" stop-opacity=".95"/>
+          <stop offset="40%" stop-color="#ffd27a" stop-opacity=".5"/>
+          <stop offset="100%" stop-color="#ffd27a" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="eyeGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff6da"/>
+          <stop offset="55%" stop-color="#ffb24d"/>
+          <stop offset="100%" stop-color="#ffb24d" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff6da"/>
+          <stop offset="45%" stop-color="#ffb24d"/>
+          <stop offset="100%" stop-color="#ff8a3d" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="flameGlow" cx="50%" cy="0%" r="75%">
+          <stop offset="0%" stop-color="#fff6da"/>
+          <stop offset="50%" stop-color="#ffb24d"/>
+          <stop offset="100%" stop-color="#ff8a3d" stop-opacity="0"/>
+        </radialGradient>
+        <filter id="softBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+        <filter id="strongBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+        <filter id="mistBlur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="15"/></filter>
+        <filter id="roughen" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.01" numOctaves="2" seed="4" result="t"/>
+          <feDisplacementMap in="SourceGraphic" in2="t" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+      </defs>
+
+      <g id="cameraRig">
+      <g id="artRoot">
+
+        <!-- ===== SKY ===== -->
+        <rect class="sky-night" x="0" y="0" width="1600" height="650" fill="url(#nightGrad)"/>
+        <rect class="sky-dawn" x="0" y="0" width="1600" height="650" fill="url(#dawnGrad)" opacity="0"/>
+        <g id="stars"></g>
+        <circle class="sun-disc" cx="1020" cy="470" r="230" fill="url(#sunGlow)" opacity=".1"/>
+
+        <!-- ===== DISTANT RIDGE ===== -->
+        <path class="ridge" filter="url(#roughen)" opacity=".55"
+          d="M0,560 C120,520 220,548 340,502 C460,458 520,500 620,478 C740,452 800,498 900,468 C1020,432 1120,470 1240,438 C1360,408 1460,452 1600,420 L1600,650 L0,650 Z"
+          fill="#574a6e"/>
+
+        <!-- ===== GOD RAYS ===== -->
+        <g id="rays"></g>
+
+        <!-- ===== FAR CANOPY (with a gap above the robot) ===== -->
+        <g class="canopy-back" filter="url(#roughen)">
+          <path fill="var(--forest1)" d="M0,0 L0,180 C60,150 95,185 150,160 C205,135 235,168 290,150 C330,137 345,120 360,100
+            C380,70 420,55 460,65 C430,100 418,135 430,170 C480,145 520,175 575,158 C640,138 700,70 760,45
+            C800,30 840,28 860,40 C840,70 835,95 845,120 C900,100 945,130 1000,112 C1060,92 1100,135 1160,118
+            C1220,100 1260,142 1320,125 C1380,108 1420,145 1480,128 C1530,113 1560,150 1600,132 L1600,0 Z"/>
+        </g>
+        <g class="canopy-mid" filter="url(#roughen)">
+          <path fill="var(--forest2)" d="M0,20 L0,150 C70,122 110,155 170,132 C225,110 250,138 300,118
+            C335,105 350,92 365,78 C385,95 410,100 440,90 C420,120 412,145 420,165 C470,142 510,168 560,150
+            C615,130 660,78 710,60 C745,50 780,52 800,65 C782,88 778,105 786,122 C840,100 880,128 935,110
+            C995,90 1035,130 1095,112 C1150,95 1190,135 1250,118 C1310,100 1350,138 1410,120 C1465,105 1500,138 1550,122
+            C1570,116 1585,118 1600,128 L1600,20 Z"/>
+        </g>
+
+        <!-- ===== MIST (back) ===== -->
+        <g class="mist-layer-back">
+          <path class="mist-shape" d="M-60,640 C140,600 260,660 420,620 C600,575 760,650 960,610 C1150,572 1340,640 1660,600 L1660,720 L-60,720 Z"/>
+          <path class="mist-shape" d="M-60,680 C180,650 340,705 540,665 C760,620 940,690 1180,650 C1360,620 1520,670 1660,645 L1660,760 L-60,760 Z"/>
+        </g>
+
+        <!-- ===== MIDGROUND TREES ===== -->
+        <g class="tree-left">
+          <path fill="var(--forest1)" d="M0,900 L0,430 C8,370 36,330 70,315 C58,300 55,278 68,260 C50,255 40,235 48,210
+            C34,205 28,185 40,165 C26,158 24,138 38,120 C28,110 30,88 50,75 C44,55 58,32 86,28
+            C84,10 100,-6 124,-2 C120,20 128,40 148,52 C140,70 146,92 166,102 C156,118 160,140 180,152
+            C168,168 174,192 198,202 C184,220 192,246 216,256 C198,272 204,300 230,312 C206,330 212,360 240,375
+            C200,395 170,430 160,480 L130,900 Z"/>
+          <g class="foliage a"><path fill="var(--forest2)" d="M-40,120 C10,70 100,55 160,85 C210,110 215,160 170,185 C110,215 10,205 -35,165 C-55,150 -58,135 -40,120 Z"/></g>
+          <g class="foliage b"><path fill="var(--forest3)" d="M-10,70 C40,35 115,30 150,65 C170,88 160,115 125,122 C75,132 10,120 -20,95 C-30,85 -22,76 -10,70 Z"/></g>
+          <g class="foliage c"><path fill="var(--forest4)" opacity=".7" d="M60,55 C90,38 130,42 145,62 C155,76 142,90 120,90 C95,90 70,78 62,66 C58,60 56,58 60,55 Z"/></g>
+        </g>
+        <g class="tree-right">
+          <path fill="var(--forest1)" d="M1600,900 L1600,520 C1592,480 1572,455 1548,445 C1558,432 1556,414 1542,402 C1554,392 1554,374 1538,364
+            C1548,352 1544,332 1524,322 C1532,306 1522,288 1500,282 C1510,266 1498,246 1474,240
+            C1490,220 1478,196 1452,192 C1464,174 1450,152 1424,150 C1430,900 Z"/>
+          <g class="foliage b"><path fill="var(--forest3)" d="M1600,180 C1555,150 1500,152 1470,180 C1452,198 1460,220 1490,226 C1530,234 1580,222 1605,200 C1612,192 1610,186 1600,180 Z"/></g>
+          <g class="foliage c"><path fill="var(--forest2)" d="M1600,130 C1565,105 1520,108 1498,132 C1484,148 1492,164 1515,168 C1548,174 1585,165 1605,148 Z"/></g>
+        </g>
+
+        <!-- ===== GROUND ===== -->
+        <path class="ground" filter="url(#roughen)" fill="url(#groundGrad)"
+          d="M0,900 L0,780 C100,758 180,793 260,773 C340,753 420,783 520,766 C620,748 700,778 800,763
+          C900,748 980,776 1080,760 C1180,744 1260,770 1360,756 C1450,743 1520,766 1600,753 L1600,900 Z"/>
+        <g id="grassTufts"></g>
+
+        <g class="soil-mound"><path fill="var(--ground2)" opacity=".85" d="M700,792 C730,778 775,780 800,796 C815,806 808,820 785,824 C750,830 705,824 690,808 C684,800 690,796 700,792 Z"/></g>
+        <g class="soil-mound"><path fill="var(--ground2)" opacity=".85" d="M940,800 C975,786 1030,790 1055,808 C1070,818 1060,832 1030,836 C985,842 930,834 915,816 C908,808 918,804 940,800 Z"/></g>
+        <g class="soil-mound"><path fill="var(--ground2)" opacity=".75" d="M1010,760 C1035,750 1070,754 1085,768 C1094,776 1086,786 1065,788 C1035,792 1000,786 992,774 C988,768 996,764 1010,760 Z"/></g>
+
+        <!-- ===================== ROBOT ===================== -->
+        <g transform="translate(560,90)">
+          <g id="robotRig">
+
+            <!-- legs / hips (static base) -->
+            <g class="rg-legs">
+              <path fill="var(--metal-d)" stroke="var(--ink)" stroke-width="3" d="M190,400 C230,384 330,384 372,400 C392,430 394,470 380,506 C340,522 220,522 182,506 C168,470 170,430 190,400 Z"/>
+              <path fill="var(--metal-sh)" opacity=".8" d="M190,400 C180,430 178,470 190,500 C200,510 218,516 240,519 L240,400 Z"/>
+              <!-- right leg (kneeling) -->
+              <path fill="var(--metal)" stroke="var(--ink)" stroke-width="3" d="M198,480 C150,500 108,542 94,592 C86,618 96,642 122,656 C162,672 208,660 228,630
+                C242,604 236,564 226,528 C220,504 212,490 198,480 Z"/>
+              <path fill="var(--metal-sh)" opacity=".75" d="M110,560 C100,590 104,622 128,644 C116,620 116,590 126,564 Z"/>
+              <ellipse cx="156" cy="604" rx="30" ry="22" fill="var(--metal-hi)" opacity=".35"/>
+              <g class="leg-dust"><circle cx="150" cy="650" r="38" fill="var(--ground1)" opacity="0"/></g>
+              <!-- left leg (forward, foot planted) -->
+              <path fill="var(--metal)" stroke="var(--ink)" stroke-width="3" d="M362,470 C402,478 432,500 447,535 C457,560 452,585 432,600 L392,590
+                C377,565 367,535 362,505 C360,492 360,480 362,470 Z"/>
+              <path fill="var(--metal-sh)" d="M410,585 C427,575 452,578 464,595 C472,610 464,625 447,628 C427,632 407,622 402,605 C400,595 402,590 410,585 Z"/>
+              <path fill="var(--metal)" stroke="var(--ink)" stroke-width="3" d="M422,615 C442,640 457,675 452,710 C450,730 442,745 422,750 L472,760
+                C502,762 542,758 567,742 C582,733 587,718 577,705 C562,695 542,698 527,705
+                C522,680 507,655 482,638 C467,628 450,618 432,615 Z"/>
+              <path fill="var(--metal-sh)" opacity=".7" d="M452,710 C450,730 442,745 422,750 L472,760 C488,760 502,758 514,754 C480,748 460,732 452,710 Z"/>
+              <path fill="var(--ink)" d="M562,744 L584,752 L566,760 Z"/>
+              <path fill="var(--ink)" d="M548,752 L568,762 L550,768 Z"/>
+              <g class="leg-dust"><circle cx="500" cy="740" r="34" fill="var(--ground1)" opacity="0"/></g>
+            </g>
+
+            <!-- foot thrusters -->
+            <g class="thrusters">
+              <g transform="translate(150,662)">
+                <ellipse class="thruster-flame" cx="0" cy="30" rx="24" ry="46" fill="url(#flameGlow)"/>
+                <ellipse class="thruster-flame" cx="0" cy="18" rx="12" ry="28" fill="#fff6da" opacity=".85"/>
+              </g>
+              <g transform="translate(502,756)">
+                <ellipse class="thruster-flame" cx="0" cy="30" rx="24" ry="46" fill="url(#flameGlow)"/>
+                <ellipse class="thruster-flame" cx="0" cy="18" rx="12" ry="28" fill="#fff6da" opacity=".85"/>
+              </g>
+            </g>
+
+            <!-- torso (via hip pivot) -->
+            <g transform="translate(280,460)">
+              <g class="rg-torso-rotator">
+                <g transform="translate(-280,-460)">
+
+                  <!-- chest/torso -->
+                  <path fill="var(--metal)" stroke="var(--ink)" stroke-width="3.5" d="M176,402 C166,342 171,270 196,220 C216,185 251,165 281,163
+                    C311,165 346,185 366,220 C391,270 396,342 386,402 C361,420 321,430 281,430 C241,430 201,420 176,402 Z"/>
+                  <path fill="var(--metal-sh)" opacity=".85" d="M196,220 C171,270 166,342 176,402 C196,416 228,425 260,428 L260,185
+                    C235,192 212,203 196,220 Z"/>
+                  <path fill="var(--metal-hi)" opacity=".4" d="M366,220 C382,250 390,290 390,330 L378,330 C375,290 366,255 352,225 Z"/>
+                  <path fill="none" stroke="var(--metal-sh)" stroke-width="2.4" opacity=".65" d="M196,258 C230,270 335,270 366,258"/>
+                  <path fill="none" stroke="var(--metal-sh)" stroke-width="2.4" opacity=".65" d="M186,330 C230,344 332,344 376,330"/>
+
+                  <!-- chest core -->
+                  <g class="rg-core">
+                    <path fill="#1c2420" stroke="var(--ink)" stroke-width="4" d="M281,248 C307,250 328,268 331,293 C333,317 314,338 289,342
+                      C264,346 241,329 237,304 C233,279 250,257 275,249 Z"/>
+                    <circle class="robot-core-glow" cx="284" cy="296" r="27" fill="url(#coreGlow)"/>
+                  </g>
+
+                  <!-- hip plate detail / rust -->
+                  <path fill="none" stroke="var(--rust)" stroke-width="4" opacity=".5" d="M210,380 C208,400 212,418 222,428"/>
+                  <path fill="none" stroke="var(--rust-l)" stroke-width="2.5" opacity=".4" d="M350,370 C354,392 350,412 338,424"/>
+
+                  <!-- moss on torso -->
+                  <path fill="var(--moss-d)" opacity=".9" d="M186,392 C200,378 230,374 252,384 C262,390 262,402 250,408 C228,416 198,412 186,402 C182,398 182,396 186,392 Z"/>
+                  <path fill="var(--moss)" opacity=".9" d="M190,394 C202,384 224,382 240,390 C246,394 244,400 236,402 C218,406 198,402 190,397 Z"/>
+
+                  <!-- chipped paint flecks -->
+                  <path fill="var(--metal-hi)" opacity=".6" d="M330,250 L336,246 L338,254 L332,257 Z"/>
+                  <path fill="var(--metal-hi)" opacity=".5" d="M210,340 L216,337 L217,344 L211,346 Z"/>
+                  <path fill="var(--metal-hi)" opacity=".5" d="M350,340 L356,338 L357,345 L351,347 Z"/>
+
+                  <!-- sapling growing from the back -->
+                  <g class="sapling">
+                    <path fill="none" stroke="#5a4530" stroke-width="6" stroke-linecap="round"
+                      d="M384,172 C368,142 348,112 338,76 C333,56 338,40 348,30"/>
+                    <path fill="var(--moss-d)" d="M330,20 C340,10 360,8 368,20 C374,30 364,40 350,38 C338,36 326,28 330,20 Z"/>
+                    <path fill="var(--moss)" d="M310,42 C318,32 336,30 344,40 C350,48 342,56 330,55 C320,54 308,48 310,42 Z"/>
+                    <path fill="var(--moss-l)" d="M345,50 C352,42 368,40 375,49 C380,56 372,63 362,62 C354,61 343,56 345,50 Z"/>
+                  </g>
+
+                  <!-- shoulder A : viewer-left, moss-capped, perch for the bird -->
+                  <path fill="var(--metal)" stroke="var(--ink)" stroke-width="3.5" d="M40,170 C70,150 115,148 145,168 C165,182 170,208 160,230
+                    C150,250 120,262 90,258 C62,254 40,236 32,210 C28,195 30,180 40,170 Z"/>
+                  <path fill="var(--metal-sh)" opacity=".8" d="M40,170 C30,185 28,200 32,210 C40,236 62,254 90,258 L92,180 C76,172 56,170 40,170 Z"/>
+                  <path fill="var(--metal)" stroke="var(--ink)" stroke-width="3" d="M55,250 C50,280 48,315 58,345 C65,365 85,375 105,368 C95,345 92,315 98,288
+                    C100,275 95,260 85,248 C75,242 63,244 55,250 Z"/>
+                  <path fill="var(--metal)" stroke="var(--ink)" stroke-width="3" d="M68,355 C85,345 108,348 120,365 C128,378 122,395 105,400
+                    C88,405 68,398 60,383 C56,373 60,362 68,355 Z"/>
+                  <path class="moss-cap" fill="var(--moss-d)" d="M43,166 C58,148 96,141 127,150 C148,157 157,174 149,188 C130,199 88,200 58,189 C46,184 38,176 43,166 Z"/>
+                  <path fill="var(--moss)" d="M50,163 C64,150 94,145 118,152 C134,157 141,168 134,178 C118,186 84,187 60,179 C51,175 46,169 50,163 Z"/>
+                  <path fill="var(--moss-l)" opacity=".8" d="M58,160 C70,151 90,148 106,153 C114,156 117,163 111,169 C100,174 76,175 62,170 C57,167 55,163 58,160 Z"/>
+                  <circle cx="62" cy="158" r="3" fill="#e8c9e0"/>
+                  <circle cx="74" cy="153" r="2.6" fill="#f3e6c9"/>
+                  <circle cx="86" cy="160" r="2.8" fill="#e8a7b0"/>
+                  <circle cx="100" cy="155" r="2.4" fill="#e8c9e0"/>
+
+                  <!-- head (via neck pivot) -->
+                  <g transform="translate(270,100)">
+                    <g class="rg-head-rotator">
+                      <g transform="translate(-270,-100)">
+                        <path fill="var(--metal-d)" opacity=".7" d="M170,10 C185,25 195,42 205,58 C210,50 218,44 225,40 C212,22 192,10 170,10 Z"/>
+                        <path fill="var(--metal-d)" opacity=".7" d="M370,10 C355,25 345,42 335,58 C330,50 322,44 315,40 C328,22 348,10 370,10 Z"/>
+                        <path fill="var(--metal)" stroke="var(--ink)" stroke-width="3.4" d="M225,55 C235,30 260,15 285,18 C310,22 328,42 332,68 C335,90 325,112 305,125
+                          C320,138 322,158 308,170 C290,182 250,182 232,170 C218,158 220,138 235,125
+                          C215,112 205,90 208,68 C210,62 215,58 225,55 Z"/>
+                        <path fill="var(--metal-sh)" opacity=".8" d="M225,55 C212,70 206,90 212,112 C218,132 230,148 245,158 L245,20 C236,30 229,42 225,55 Z"/>
+                        <path fill="#141f1b" d="M232,122 C250,114 292,114 310,122 C314,130 312,140 302,144 C284,150 258,150 240,144
+                          C230,140 228,130 232,122 Z"/>
+                        <ellipse class="robot-eyes" cx="256" cy="131" rx="9" ry="4.2" fill="url(#eyeGlow)"/>
+                        <ellipse class="robot-eyes" cx="286" cy="131" rx="9" ry="4.2" fill="url(#eyeGlow)"/>
+                        <path class="rim-light" fill="var(--gold)" opacity=".1" d="M305,30 C320,48 328,72 325,98 C323,112 316,124 306,132 C316,108 318,78 310,52 C307,44 306,36 305,30 Z"/>
+                        <path fill="var(--metal-hi)" opacity=".55" d="M252,24 L258,21 L260,27 L254,29 Z"/>
+                        <path class="vine-face" fill="none" stroke="var(--moss)" stroke-width="4.4" stroke-linecap="round"
+                          d="M192,30 C196,68 182,106 154,136 C172,131 190,118 200,100"/>
+                        <path class="vine-face" fill="var(--moss-d)" d="M184,26 C194,18 210,18 216,28 C220,36 212,44 200,43 C190,42 180,34 184,26 Z"/>
+                      </g>
+                    </g>
+                  </g>
+
+                  <!-- shoulder B : ground-planted load-bearing arm, via its own pivot -->
+                  <g transform="translate(460,230)">
+                    <g class="rg-armB-rotator">
+                      <g transform="translate(-460,-230)">
+                        <path fill="var(--metal)" stroke="var(--ink)" stroke-width="3.5" d="M430,170 C465,152 510,155 535,178 C550,194 548,218 530,232
+                          C508,248 468,248 440,232 C420,220 415,195 430,170 Z"/>
+                        <path fill="var(--metal-sh)" opacity=".8" d="M430,170 C420,190 420,212 435,226 C450,236 468,241 486,241 L486,174 C468,170 448,168 430,170 Z"/>
+                        <path fill="var(--metal)" stroke="var(--ink)" stroke-width="3.2" d="M465,225 C495,245 515,278 518,315 C520,335 508,350 488,352
+                          C478,325 470,295 460,268 C455,250 458,235 465,225 Z"/>
+                        <path fill="var(--rust)" opacity=".5" d="M478,250 C484,270 488,292 486,312 L481,312 C480,292 477,270 473,252 Z"/>
+                        <path class="vine-armB" fill="none" stroke="var(--moss)" stroke-width="4" stroke-linecap="round"
+                          d="M466,232 C480,255 488,282 480,310 C500,300 512,280 508,258"/>
+                        <path fill="var(--metal)" stroke="var(--ink)" stroke-width="3.2" d="M478,340 C500,365 515,400 512,435 C510,455 495,468 475,465
+                          C470,435 468,400 465,368 C463,355 468,345 478,340 Z"/>
+                        <path fill="var(--metal)" stroke="var(--ink)" stroke-width="3.2" d="M440,440 C460,420 495,415 525,428 C550,440 565,462 558,485
+                          C552,505 525,515 498,510 L498,536 L478,512 C460,520 440,512 430,495
+                          C422,480 428,460 440,440 Z"/>
+                        <path fill="var(--metal-sh)" opacity=".75" d="M440,440 C430,460 432,480 448,496 C458,505 470,510 482,511 L478,460 C470,452 456,445 440,440 Z"/>
+                        <path fill="var(--ink)" d="M470,508 L465,528 L478,515 Z"/>
+                        <path fill="var(--ink)" d="M492,511 L490,532 L502,517 Z"/>
+                        <path fill="var(--ink)" d="M513,507 L515,528 L524,512 Z"/>
+                        <path fill="var(--moss-d)" d="M500,425 C512,417 530,418 536,428 C540,436 532,443 520,442 C510,441 498,434 500,425 Z"/>
+                      </g>
+                    </g>
+                  </g>
+
+                </g>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- ===== bird ===== -->
+        <g id="bird" transform="translate(646,232)">
+          <path fill="#2a2420" d="M0,0 C6,-5 15,-5 20,0 C24,4 24,9 18,10 C20,13 18,16 14,15 C8,18 1,16 -2,10 C-6,6 -5,2 0,0 Z"/>
+          <path fill="#3a3430" d="M-4,5 L-13,2 L-4,9 Z"/>
+          <g class="bird-wing">
+            <path fill="#3a3430" d="M3,2 C10,-6 20,-8 24,-2 C18,0 11,2 5,6 Z"/>
+          </g>
+        </g>
+
+        <!-- ===== mist (front, lower) ===== -->
+        <g class="mist-layer-front">
+          <path class="mist-shape" d="M-60,760 C200,735 420,790 680,760 C900,733 1140,790 1400,758 C1480,748 1560,755 1660,748 L1660,860 L-60,860 Z" opacity=".22"/>
+        </g>
+
+        <g id="leaves"></g>
+        <g id="debris"></g>
+
+        <!-- ===== speed lines ===== -->
+        <g id="speedLines" class="speed-lines"></g>
+
+        <!-- ===== launch beam ===== -->
+        <path id="beamGlow" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"
+          d="M850,320 C905,190 945,45 1040,-90 C1105,-190 1230,-275 1430,-320"
+          fill="none" stroke="var(--gold)" stroke-width="26" stroke-linecap="round" filter="url(#strongBlur)" opacity="0"/>
+        <path id="beamCore" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"
+          d="M850,320 C905,190 945,45 1040,-90 C1105,-190 1230,-275 1430,-320"
+          fill="none" stroke="var(--gold-hot)" stroke-width="7" stroke-linecap="round" filter="url(#softBlur)" opacity="0"/>
+
+      </g>
+      </g>
+    </svg>
+    <div class="colorgrade"></div>
+    <div class="grain"></div>
+    <div class="vignette"></div>
+    <button class="replay-btn" id="replayBtn" title="Play again" aria-label="Play again">&#8635;</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs){
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+
+  const stage = document.getElementById('stage');
+
+  function makeStars(){
+    const g = document.getElementById('stars'); g.innerHTML = '';
+    for (let i=0;i<55;i++){
+      const x = Math.random()*1600, y = Math.random()*380;
+      const r = (Math.random()*1.3+0.4).toFixed(2);
+      const c = el('circle',{cx:x.toFixed(1), cy:y.toFixed(1), r:r, fill:'#fff6e0', class:'star'});
+      c.style.animationDelay = (Math.random()*4).toFixed(2)+'s';
+      c.style.opacity = (Math.random()*.5+.3).toFixed(2);
+      g.appendChild(c);
+    }
+  }
+
+  function makeRays(){
+    const g = document.getElementById('rays'); g.innerHTML = '';
+    const cx=1020, cy=470;
+    const angles=[128,140,152,164,178,192,206];
+    angles.forEach((a,i)=>{
+      const rad = a*Math.PI/180;
+      const len = 780+Math.random()*180;
+      const spread = 2.6+Math.random()*1.6;
+      const r1 = rad - spread*Math.PI/180, r2 = rad + spread*Math.PI/180;
+      const r3 = rad + spread*2.3*Math.PI/180, r4 = rad - spread*2.3*Math.PI/180;
+      const x1=cx+Math.cos(r1)*30, y1=cy+Math.sin(r1)*30;
+      const x2=cx+Math.cos(r2)*30, y2=cy+Math.sin(r2)*30;
+      const x3=cx+Math.cos(r3)*len, y3=cy+Math.sin(r3)*len;
+      const x4=cx+Math.cos(r4)*len, y4=cy+Math.sin(r4)*len;
+      const d = 'M'+x1.toFixed(1)+','+y1.toFixed(1)+' L'+x3.toFixed(1)+','+y3.toFixed(1)+' L'+x4.toFixed(1)+','+y4.toFixed(1)+' L'+x2.toFixed(1)+','+y2.toFixed(1)+' Z';
+      const p = el('path',{d:d, class:'ray'});
+      p.style.animationDelay = (i*0.35).toFixed(2)+'s';
+      g.appendChild(p);
+    });
+  }
+
+  function makeSpeedLines(){
+    const g = document.getElementById('speedLines'); g.innerHTML = '';
+    const cx=840, cy=260;
+    for (let i=0;i<16;i++){
+      const a = Math.random()*Math.PI*2;
+      const r1 = 60+Math.random()*30;
+      const r2 = r1 + 130+Math.random()*190;
+      const x1=cx+Math.cos(a)*r1, y1=cy+Math.sin(a)*r1*0.6;
+      const x2=cx+Math.cos(a)*r2, y2=cy+Math.sin(a)*r2*0.6;
+      const l = el('line',{x1:x1.toFixed(1), y1:y1.toFixed(1), x2:x2.toFixed(1), y2:y2.toFixed(1),
+        stroke:'#fff6da', 'stroke-width':(1+Math.random()*2).toFixed(1), opacity:(0.3+Math.random()*0.4).toFixed(2)});
+      g.appendChild(l);
+    }
+  }
+
+  function makeGrass(){
+    const g = document.getElementById('grassTufts'); g.innerHTML = '';
+    for (let i=0;i<24;i++){
+      const x = 20+Math.random()*1560, y = 772+Math.random()*110, s = (0.6+Math.random()*0.8).toFixed(2);
+      if (x>680 && x<1180 && y>720) continue; // keep clear in front of robot
+      const grp = el('g',{transform:'translate('+x.toFixed(1)+','+y.toFixed(1)+')', class:'grass-tuft'});
+      grp.style.setProperty('--s', s);
+      const blades = 3+Math.floor(Math.random()*2);
+      for (let b=0;b<blades;b++){
+        const lean = (b-blades/2)*6+(Math.random()*4-2);
+        const h = 14+Math.random()*12;
+        const p = el('path',{d:'M0,0 Q'+lean.toFixed(1)+','+(-h*0.6).toFixed(1)+' '+(lean*1.6).toFixed(1)+','+(-h).toFixed(1),
+          stroke:'var(--forest4)', 'stroke-width':'2.2', fill:'none', 'stroke-linecap':'round'});
+        grp.appendChild(p);
+      }
+      g.appendChild(grp);
+    }
+  }
+
+  let leafTimer=null;
+  function spawnLeaf(burst){
+    const g = document.getElementById('leaves');
+    const startX = 560+Math.random()*560;
+    const startY = 20+Math.random()*130;
+    const sway = (Math.random()*70+30)*(Math.random()<0.5?-1:1);
+    const rot = (Math.random()*200-100);
+    const dur = burst ? (1.6+Math.random()*1.1) : (5+Math.random()*3.4);
+    const endY = 760+Math.random()*90;
+    const col = Math.random()<0.5 ? 'var(--forest4)' : 'var(--moss-l)';
+    const leaf = el('path',{d:'M0,0 C4,-6 12,-6 16,0 C12,4 4,4 0,0 Z', fill:col});
+    leaf.style.setProperty('--sx', startX.toFixed(1)+'px');
+    leaf.style.setProperty('--sy', startY.toFixed(1)+'px');
+    leaf.style.setProperty('--ey', endY.toFixed(1)+'px');
+    leaf.style.setProperty('--sway', sway.toFixed(1)+'px');
+    leaf.style.setProperty('--rot', rot.toFixed(1)+'deg');
+    leaf.style.transform = 'translate('+startX.toFixed(1)+'px,'+startY.toFixed(1)+'px)';
+    leaf.style.animation = 'particleFall '+dur.toFixed(2)+'s steps('+Math.max(6,Math.round(dur*3))+',end) forwards';
+    g.appendChild(leaf);
+    setTimeout(()=>leaf.remove(), dur*1000+250);
+  }
+
+  function spawnDebrisBurst(){
+    const positions = [[140,170],[480,170],[90,470],[380,300],[430,480]];
+    positions.forEach((p,i)=>{
+      for (let k=0;k<3;k++){
+        setTimeout(()=>{
+          const g = document.getElementById('debris');
+          const sx = 560+p[0]+Math.random()*30-15, sy = 250+p[1]+Math.random()*20-10;
+          const ey = sy+110+Math.random()*90;
+          const sway = (Math.random()*44-22);
+          const rot = Math.random()*220-110;
+          const dur = 0.9+Math.random()*0.6;
+          const col = Math.random()<0.5 ? 'var(--ground1)' : 'var(--moss-d)';
+          const d = el('path',{d:'M0,0 C3,-4 8,-3 9,1 C7,5 2,5 0,0 Z', fill:col});
+          d.style.setProperty('--sx', sx.toFixed(1)+'px');
+          d.style.setProperty('--sy', sy.toFixed(1)+'px');
+          d.style.setProperty('--ey', ey.toFixed(1)+'px');
+          d.style.setProperty('--sway', sway.toFixed(1)+'px');
+          d.style.setProperty('--rot', rot.toFixed(1)+'deg');
+          d.style.transform = 'translate('+sx.toFixed(1)+'px,'+sy.toFixed(1)+'px)';
+          d.style.animation = 'particleFall '+dur.toFixed(2)+'s steps(6,end) forwards';
+          g.appendChild(d);
+          setTimeout(()=>d.remove(), dur*1000+120);
+        }, i*110+k*170);
+      }
+    });
+  }
+
+  function startAmbientLeaves(){
+    if (leafTimer) clearInterval(leafTimer);
+    leafTimer = setInterval(()=>{ if (document.hidden) return; spawnLeaf(false); }, 750);
+  }
+  function burstLeaves(count, every){
+    let n=0;
+    const t = setInterval(()=>{ spawnLeaf(true); n++; if(n>count) clearInterval(t); }, every);
+  }
+
+  const phases = [
+    {t:0,     fn:()=>{ stage.className='stage phase-0'; }},
+    {t:4600,  fn:()=>{ stage.classList.add('phase-1'); }},
+    {t:9200,  fn:()=>{ stage.classList.add('phase-core'); }},
+    {t:11400, fn:()=>{ stage.classList.add('phase-tremor'); spawnDebrisBurst(); burstLeaves(10, 140); }},
+    {t:13000, fn:()=>{ stage.classList.add('phase-rising'); spawnDebrisBurst(); }},
+    {t:18200, fn:()=>{ stage.classList.add('phase-standing'); }},
+    {t:20000, fn:()=>{ stage.classList.add('phase-ignition'); makeRays(); makeSpeedLines(); burstLeaves(14, 110); }},
+    {t:22200, fn:()=>{ stage.classList.add('phase-launch'); burstLeaves(22, 70); }},
+    {t:26000, fn:()=>{ stage.classList.add('phase-after'); document.getElementById('replayBtn').classList.add('show'); }},
+    {t:33500, fn:()=>{ restart(); }}
+  ];
+
+  let timers = [];
+  function clearTimers(){ timers.forEach(clearTimeout); timers=[]; }
+
+  function runTimeline(){
+    clearTimers();
+    phases.forEach(p=>{ timers.push(setTimeout(p.fn, p.t)); });
+  }
+
+  function restart(){
+    document.getElementById('replayBtn').classList.remove('show');
+    clearTimers();
+    if (leafTimer) clearInterval(leafTimer);
+    document.getElementById('leaves').innerHTML='';
+    document.getElementById('debris').innerHTML='';
+    stage.className = 'stage';
+    void stage.offsetWidth;
+    makeStars(); makeRays(); makeGrass();
+    startAmbientLeaves();
+    runTimeline();
+  }
+
+  document.getElementById('replayBtn').addEventListener('click', restart);
+
+  makeStars(); makeRays(); makeGrass();
+  startAmbientLeaves();
+  runTimeline();
+})();
+</script>
+</body>
+</html>
