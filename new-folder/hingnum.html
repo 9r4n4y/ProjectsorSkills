@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hingnum</title>
+<meta name="claude:search" content="Hingnum is a Hindi and English number name finder with a 1 to 1200 counting chart. Type a number in Hinglish, Hindi, English or digits, even misspelled, and see the closest number in large type with both names, plus other matches. Soft lilac mochi-style cards. Shows Devanagari Hindi, Hinglish and English and helps with sound-alike numbers. A Hindi counting (ginti) converter.">
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Baloo+2:wght@600;700&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* [MN-CORE-TOKENS] Mochi Nook UI v4.3 */
+:root{
+  --sky:#dfe6ff;--paper:#fffefc;--soft:#eceffe;--tx:#2d2a55;--ln:#2d2a55;--mute:#6b68a0;
+  --dot:rgba(45,42,85,.09);--on:#2d2a55;--butter:#c9b8ff;--peach:#c9b8ff;--mint:#c9b8ff;--lilac:#c9b8ff;--red:#ff7b82;
+  --font-display:"Bagel Fat One","Baloo 2",cursive;
+  --font-body:"Quicksand","Baloo 2",sans-serif;
+  --spr:cubic-bezier(.28,1.38,.42,1);--spr-soft:cubic-bezier(.22,1.22,.36,1);--out:cubic-bezier(.16,1,.3,1);
+  color-scheme:light;box-sizing:border-box;-webkit-tap-highlight-color:transparent;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--sky:#1d1b3b;--paper:#2f2c5e;--soft:#252250;--tx:#f2eeff;--ln:#0e0d22;--mute:#b4b0e6;--dot:rgba(255,255,255,.06);color-scheme:dark}
+}
+:root[data-theme="dark"]{--sky:#1d1b3b;--paper:#2f2c5e;--soft:#252250;--tx:#f2eeff;--ln:#0e0d22;--mute:#b4b0e6;--dot:rgba(255,255,255,.06);color-scheme:dark}
+
+/* [MN-CORE-BASE] */
+*,*::before,*::after{box-sizing:border-box;min-width:0;scrollbar-width:none;-ms-overflow-style:none}
+*::-webkit-scrollbar{display:none}
+body{margin:0;padding:16px 14px 56px;overflow-x:clip;background:radial-gradient(var(--dot) 2px,transparent 2.5px) 0 0/22px 22px,var(--sky);color:var(--tx);font:700 16px/1.45 var(--font-body);-webkit-font-smoothing:antialiased}
+h1,h2,.tag{font-family:var(--font-display);font-weight:400;margin:0}
+h1{font-size:clamp(34px,9vw,48px);line-height:1.1}
+h2{font-size:23px;line-height:1.2}
+button,input{touch-action:manipulation;font-family:inherit}
+svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;display:block}
+:focus-visible{outline:3px solid var(--lilac);outline-offset:3px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.lead,.mute{margin:0;color:var(--mute)}
+.mn-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%}
+
+/* Layout */
+.wrap{width:min(100%,920px);margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.topbar,.card{display:grid;grid-template-columns:minmax(0,1fr);background:var(--paper);border:2.5px solid var(--ln);border-radius:26px;box-shadow:0 6px 0 var(--ln)}
+.topbar{gap:14px;padding:18px}
+.grid-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+.span-2{grid-column:1/-1}
+@media(min-width:760px){
+  .grid-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid-cards>.card:only-of-type{grid-column:1/-1}
+}
+.card{gap:14px;padding:16px;align-content:start}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card-title{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:8px}
+.card small{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;container-type:inline-size}
+
+/* [MN-TYP-01] Section pill */
+.tag{display:inline-flex;padding:4px 15px 6px;border:2.5px solid var(--ln);border-radius:999px;background:var(--butter);color:var(--on);font-size:17px;line-height:1.15;box-shadow:0 3px 0 var(--ln)}
+
+/* [MN-BTN-01] Push button */
+.btn{display:block;width:100%;margin-bottom:5px;border:0;padding:0;background:none;border-radius:18px;cursor:pointer;font:inherit;color:var(--on)}
+.btn .f{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border:2.5px solid var(--ln);border-radius:18px;background:var(--butter);box-shadow:0 5px 0 var(--ln);transition:transform .4s var(--spr),box-shadow .4s var(--spr)}
+@media(hover:hover){.btn:hover .f{transform:translateY(-2px);box-shadow:0 7px 0 var(--ln)}}
+.btn:active .f{transform:translateY(5px);box-shadow:0 0 0 var(--ln);transition-duration:.1s}
+
+/* [MN-BTN-04/05] Square + mini buttons */
+.mn-sq-ico{width:38px;height:38px;padding:0;flex:none;display:inline-flex;align-items:center;justify-content:center;border:2.5px solid var(--ln);border-radius:13px;background:var(--soft);color:var(--tx);cursor:pointer;box-shadow:0 3px 0 var(--ln);transition:transform .25s var(--spr),background-color .2s}
+.mini-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;padding:7px 11px;border:2px solid var(--ln);border-radius:12px;background:var(--paper);color:var(--tx);font:700 13px/1.2 var(--font-body);cursor:pointer;box-shadow:0 2px 0 var(--ln);transition:transform .25s var(--spr),background-color .2s}
+.mini-btn svg{width:14px;height:14px}
+.mini-btn.copied{background:var(--lilac);color:var(--on)}
+.mini-btn:active,.mn-sq-ico:active{transform:translateY(2px);box-shadow:0 0 0 var(--ln)}
+@media(hover:hover){.mini-btn:hover,.mn-sq-ico:hover{background:var(--butter);color:var(--on)}}
+
+/* [MN-FRM-01] Input */
+.fld{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}.fld label{font-size:14px}
+.inp-wrap{display:flex;align-items:center;gap:10px;min-height:58px;padding:7px 8px 9px 14px;border:2.5px solid var(--ln);border-radius:18px;background:var(--soft);transition:box-shadow .2s,background-color .2s}
+.inp-wrap:focus-within{background:var(--paper);box-shadow:0 3px 0 var(--ln)}
+.inp-wrap.ok{background:color-mix(in srgb,var(--mint) 25%,var(--soft))}
+.inp-wrap input{flex:1;width:100%;border:0;padding:0;background:none;color:var(--tx);font:inherit;font-size:18px;outline:none}
+.inp-wrap input:placeholder-shown~.mn-sq-ico{display:none}
+.help{font-size:12.5px;color:var(--mute)}
+
+/* [MN-TGL-01] Moon switch */
+.sw{display:flex;cursor:pointer;flex:none}
+.sw input,.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.sw input:focus-visible+.track,.seg label:has(:focus-visible){outline:3px solid var(--lilac);outline-offset:2px}
+.track{position:relative;width:64px;height:36px;border:2.5px solid var(--ln);border-radius:999px;background:var(--soft);transition:background-color .32s var(--out)}
+.knob{position:absolute;top:3.5px;left:3.5px;width:24px;height:24px;border:2.5px solid var(--ln);border-radius:50%;background:var(--butter);overflow:hidden;transition:transform .34s var(--spr-soft),background-color .28s}
+.moon{--nt:#4b4590}
+.moon .track::before{content:"";position:absolute;left:8px;top:8px;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:9px 8px 0 #fff,17px 0 0 #fff;opacity:0;transition:opacity .4s}
+.knob::after{content:"";position:absolute;top:-5px;left:-5px;width:15px;height:15px;border-radius:50%;background:var(--nt);transform:scale(0);transition:transform .45s var(--spr)}
+.sw input:checked+.track{background:var(--nt)}.sw input:checked+.track::before{opacity:1}
+.sw input:checked+.track .knob{transform:translateX(28px);background:var(--lilac)}.sw input:checked+.track .knob::after{transform:scale(1)}
+
+/* [MN-NAV-02] Segmented control */
+.seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:4px;border:2.5px solid var(--ln);border-radius:999px;background:var(--soft);font-size:14px}
+.seg i{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border:2.5px solid var(--ln);border-radius:999px;background:var(--mint);transform:translateX(calc(var(--i,0)*100%));transition:transform .45s var(--out)}
+.seg label{position:relative;z-index:1;padding:6px 4px;text-align:center;cursor:pointer;border-radius:999px;transition:color .3s}
+.seg label:has(input:checked){color:var(--on)}
+
+/* [MN-CRD-02] Hero number */
+.plan{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;text-align:center;padding:12px 14px 14px;border:2.5px solid var(--ln);border-radius:20px;background:var(--butter);color:var(--on);box-shadow:0 4px 0 var(--ln)}
+.plan b{font-size:21px;line-height:1.4;overflow-wrap:anywhere}.plan small{font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+#num{display:grid;overflow:hidden;padding:.05em 0;white-space:nowrap;font:400 clamp(2rem,min(28cqi,calc(150cqi / var(--len))),6.5rem)/1.3 var(--font-display)}
+#num>span{grid-area:1/1}
+#num.words{white-space:normal;font-size:clamp(1.8rem,10cqi,3rem);overflow-wrap:anywhere}
+
+/* [MN-FBK-01] Match bar, [MN-DAT-02] Alert */
+.bar{height:16px;overflow:hidden;border:2.5px solid var(--ln);border-radius:999px;background:var(--soft)}
+.bar i{display:block;height:100%;width:calc(var(--v,0)*100%);border-right:2.5px solid var(--ln);border-radius:999px;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.4) 0 6px,transparent 6px 12px),var(--peach);transition:width .8s var(--spr)}
+.alert{padding:10px 14px;border:2.5px solid var(--ln);border-radius:16px;background:var(--lilac);color:var(--on);font-size:14px}
+
+/* [MN-PIL-03] Counter pill */
+.mn-cnt-pill{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:28px;padding:3px 10px;border:2px solid var(--ln);border-radius:999px;background:var(--paper);color:var(--tx);font:700 12px/1.3 var(--font-body);font-variant-numeric:tabular-nums}
+
+/* [MN-PRO-03] Name rows: one grouped list */
+.names{border:2.5px solid var(--ln);border-radius:18px;background:var(--soft);overflow:hidden}
+.mn-rule-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 10px 14px}
+.mn-rule-item+.mn-rule-item{border-top:2px dashed var(--ln)}
+.val{flex:1;line-height:1.6;overflow-wrap:anywhere}.val small{display:block;line-height:1.3}.val b{display:block;font-size:17px;line-height:1.4}
+
+/* [MN-CRD-03] Sound-alike tiles */
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stc{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;justify-items:center;padding:8px 4px;border:2.5px solid var(--ln);border-radius:18px;background:var(--soft);color:var(--tx);font:inherit;cursor:pointer;box-shadow:0 3px 0 var(--ln);transition:transform .35s var(--spr);overflow-wrap:anywhere}
+.stc:active{transform:scale(.94)}
+.stc .num{font:400 24px/1.35 var(--font-display)}
+
+/* [MN-FBK-04] Other matches */
+.mn-vrow{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:2.5px solid var(--ln);border-radius:18px;background:var(--soft);color:var(--tx);font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.mn-vrow strong{font:400 19px var(--font-display);min-width:52px}
+.mn-vinfo{flex:1;display:grid;grid-template-columns:minmax(0,1fr)}.mn-vinfo b{font-size:15px}.mn-vinfo small{font-size:12px}
+
+/* [MN-CRD-04] Empty state */
+.mn-surf{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:18px;border:2.5px dashed var(--ln);border-radius:22px;background:var(--paper);text-align:center}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:4px}
+
+/* [MN-OVL-02] Bottom sheet */
+.scrim{position:fixed;inset:0;z-index:50;background:rgba(20,16,50,.5);opacity:0;pointer-events:none;transition:opacity .3s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:51;margin:0 auto;width:min(100%,480px);height:90vh;height:90dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr);gap:10px;padding:4px 16px env(safe-area-inset-bottom,0px);border:2.5px solid var(--ln);border-bottom:0;border-radius:30px 30px 0 0;background:var(--paper);box-shadow:0 -4px 24px rgba(15,12,40,.22);transform:translateY(105%);visibility:hidden;transition:transform .42s var(--out),visibility 0s .42s;overscroll-behavior:contain}
+.sheet.on{transform:none;visibility:visible;transition:transform .42s var(--out),visibility 0s}
+.grab{display:block;padding:10px 0 6px;touch-action:none;cursor:grab}.grab i{display:block;width:48px;height:5px;margin:0 auto;border-radius:999px;background:var(--tx);opacity:.3}
+.sheet .inp-wrap{min-height:52px}
+
+/* [MN-DAT-01] Range pager: one swipeable row */
+.pager{display:flex;align-items:center;gap:8px}
+.ranges{position:relative;flex:1;display:flex;gap:8px;overflow-x:auto;padding:2px 2px 5px}
+.pg-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:38px;height:38px;padding:0 10px;border:2.5px solid var(--ln);border-radius:13px;background:var(--soft);color:var(--tx);font:700 13px/1 var(--font-body);white-space:nowrap;cursor:pointer;box-shadow:0 3px 0 var(--ln);transition:transform .25s var(--spr),background-color .2s}
+.pg-btn.on{background:var(--lilac);color:var(--on)}.pg-btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+
+/* Chart rows */
+.sheet-list{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:9px;overflow-y:auto;overscroll-behavior:contain;padding:4px 3px 12px}
+.sheet-list.seek{padding-bottom:60dvh}
+.sr{display:flex;align-items:center;gap:12px;width:100%;padding:8px 12px 8px 8px;border:2.5px solid var(--ln);border-radius:18px;background:var(--soft);color:var(--tx);font:700 14px/1.3 var(--font-body);text-align:left;cursor:pointer;box-shadow:0 3px 0 var(--ln);transition:background-color .2s,color .2s}
+.sr strong{display:grid;place-items:center;flex:none;width:62px;height:48px;border:2px solid var(--ln);border-radius:13px;background:var(--paper);color:var(--tx);font:400 20px var(--font-display)}
+.sr .val b{display:block;font-size:18px;line-height:1.35}.sr .val small{font-size:12.5px}
+.sr .val small{color:var(--mute)}
+@media(hover:hover){.sr:hover{background:var(--butter);color:var(--on)}.sr:hover .val small{color:var(--on)}}
+.sr:active{transform:translateY(3px);box-shadow:0 0 0 var(--ln)}
+.sr.hit{background:var(--butter);color:var(--on);box-shadow:0 0 0 3px var(--tx)}.sr.hit .val small{color:var(--on)}
+
+/* [MN-FBK-02] Toast */
+.toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));z-index:90;max-width:min(92vw,420px);width:max-content;padding:11px 20px;border:2.5px solid var(--ln);border-radius:999px;background:var(--tx);color:var(--paper);box-shadow:0 5px 0 var(--ln);transform:translate(-50%,28px) scale(.92);opacity:0;transition:transform .38s var(--spr-soft),opacity .24s var(--out);pointer-events:none;text-align:center}
+.toast.on{transform:translate(-50%,0) scale(1);opacity:1}
+
+/* [MN-SELF-HEAL] */
+[data-mn-code] [data-mn-healed="wrap"]{white-space:normal!important;overflow-wrap:anywhere!important}
+[data-mn-code] [data-mn-healed="reflow"]{flex-wrap:wrap!important;row-gap:8px!important}
+[data-mn-code] [data-mn-healed="gridlock"]{grid-template-columns:minmax(0,1fr)!important}
+[data-mn-code] [data-mn-healed="clamp"]{max-width:100%!important;width:auto!important;flex:1 1 auto!important}
+[data-mn-healed="vgap"]{margin-bottom:12px!important}
+.mn-more-btn{grid-column:1/-1;justify-self:center;padding:6px 14px;border:2px dashed var(--ln);border-radius:999px;background:var(--paper);color:var(--tx);font:700 12.5px/1 var(--font-body);cursor:pointer}
+[data-mn-crowd-hidden="1"]{display:none!important}
+[data-mn-perf="lite"] *{animation-duration:.01ms!important;transition-duration:.12s!important}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.32s}
+html.theme-switching *{transition:background-color .3s,color .3s,border-color .3s,box-shadow .3s!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}}
+/* Hindi uses the same colour as Hinglish */
+.stage [lang=hi],.sheet-list [lang=hi]{color:var(--tx)}
+.stage .plan [lang=hi],.sheet-list .sr.hit [lang=hi]{color:var(--on)}
+@media(hover:hover){.sheet-list .sr:hover [lang=hi]{color:var(--on)}}
+</style></head><body>
+<main class="wrap" data-mn-code="HINGNUM">
+<header class="topbar"><div class="row"><h1>Hingnum</h1><label class="sw moon" aria-label="Moonlight mode"><input type="checkbox" id="theme" role="switch"><span class="track"><i class="knob"></i></span></label></div>
+<p class="lead">Spell it any way. Get the number.</p>
+<div class="fld"><label for="q">Your number</label><div class="inp-wrap" id="wrap"><svg data-mn-icon="MN-ICO-SEARCH" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg><input id="q" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a number" maxlength="200"><button class="mn-sq-ico" id="clr" type="button" aria-label="Clear"><svg data-mn-icon="MN-ICO-CLOSE" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12"/></svg></button></div><span class="help">English, Hinglish, हिन्दी or digits</span></div>
+<button class="btn" id="open" type="button"><span class="f"><svg data-mn-icon="MN-ICO-BOOK" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19a1 1 0 0 1 1 1v17a1 1 0 0 1-1 1H7.5A2.5 2.5 0 0 1 5 18.5V4.5z"/><path d="M5 18.5A2.5 2.5 0 0 1 7.5 16H20"/></svg>Counting chart 1–1200</span></button>
+</header>
+<div class="grid-cards" id="out" aria-live="polite"></div></main><div class="toast" id="toast" role="status"></div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Counting chart"><div class="grab"><i></i></div><div class="row"><h2>Counting 1–1200</h2><button class="mn-sq-ico" id="shut" type="button" aria-label="Close chart"><svg data-mn-icon="MN-ICO-CLOSE" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12"/></svg></button></div>
+<div class="fld"><div class="inp-wrap"><svg data-mn-icon="MN-ICO-SEARCH" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg><input id="cq" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Jump to a number" aria-label="Search the chart" maxlength="80"><button class="mn-sq-ico" id="cclr" type="button" aria-label="Clear chart search"><svg data-mn-icon="MN-ICO-CLOSE" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12"/></svg></button></div><span class="help" id="chelp" role="status"></span></div>
+<div class="pager" id="pager"><button class="pg-btn" id="pgPrev" type="button" aria-label="Previous 100"><svg data-mn-icon="MN-ICO-ARROW-L" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><div class="ranges" id="ranges"><button class="pg-btn" data-p="1" type="button">1–100</button><button class="pg-btn" data-p="2" type="button">101–200</button><button class="pg-btn" data-p="3" type="button">201–300</button><button class="pg-btn" data-p="4" type="button">301–400</button><button class="pg-btn" data-p="5" type="button">401–500</button><button class="pg-btn" data-p="6" type="button">501–600</button><button class="pg-btn" data-p="7" type="button">601–700</button><button class="pg-btn" data-p="8" type="button">701–800</button><button class="pg-btn" data-p="9" type="button">801–900</button><button class="pg-btn" data-p="10" type="button">901–1000</button><button class="pg-btn" data-p="11" type="button">1001–1100</button><button class="pg-btn" data-p="12" type="button">1101–1200</button></div><button class="pg-btn" id="pgNext" type="button" aria-label="Next 100"><svg data-mn-icon="MN-ICO-ARROW-R" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><div class="sheet-list" id="rows"></div></div>
+<script>
+/* ==========================================================================
+   [MN-CORE-SELF-HEAL] Global 6-Layer Self-Healing & Android FPS Guard
+========================================================================== */
+window.MochiHeal = (() => {
+  let healedCount = 0;
+
+  const healElement = (root) => {
+    if (!root) return 0;
+    let fixes = 0;
+    const rr = root.getBoundingClientRect();
+
+    // 1. Text overflow auto-wrap
+    root.querySelectorAll('button,a,span,b,p,small,label,h1,h2,h3,h4,td,th').forEach(el => {
+      if (el.closest('.code-box') || el.classList.contains('mn-prev-txt') || el.classList.contains('mn-trunc') || el.classList.contains('mn-txtbox-name')) return;
+      if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2) {
+        if (el.dataset.mnHealed !== 'wrap') { el.dataset.mnHealed = 'wrap'; fixes++; }
+        if (!el.title && el.textContent) el.title = el.textContent.trim();
+      }
+    });
+
+    // 2. Boundary-escape & clipped-control auto-clamp
+    root.querySelectorAll('*').forEach(el => {
+      if (el.offsetParent === null || el.matches('i,svg,path,circle,.sp,.knob,.track,.mn-dot,.av,.badge') || el.closest('.code-box,.tbl-wrap,.dd-menu,.pop-menu,.tip,.sw,.stamps')) return;
+      const r = el.getBoundingClientRect();
+      if (r.width > rr.width * 0.4 && rr.width > 0 && r.right > rr.right + 2) {
+        if (el.dataset.mnHealed !== 'clamp') { el.dataset.mnHealed = 'clamp'; fixes++; }
+        const p = el.parentElement;
+        if (p && p !== root) {
+          const d = getComputedStyle(p).display;
+          if (d.includes('flex') && p.dataset.mnHealed !== 'reflow') { p.dataset.mnHealed = 'reflow'; fixes++; }
+          else if (d.includes('grid') && p.dataset.mnHealed !== 'gridlock') { p.dataset.mnHealed = 'gridlock'; fixes++; }
+        }
+      }
+    });
+
+    // 3. Floating menu / dropdown / popover unclip & viewport auto-flip
+    root.querySelectorAll('.dd.open .dd-menu,.pop-wrap.open .pop-menu').forEach(menu => {
+      let p = menu.parentElement;
+      while (p && p !== document.body) {
+        const cs = getComputedStyle(p);
+        if (cs.overflow === 'hidden' || cs.overflowY === 'hidden' || cs.contain.includes('layout')) {
+          p.dataset.mnHealed = 'unclip'; fixes++;
+        }
+        p = p.parentElement;
+      }
+      const mr = menu.getBoundingClientRect();
+      if (mr.bottom > window.innerHeight - 10) menu.dataset.mnFlip = 'up'; else delete menu.dataset.mnFlip;
+      if (mr.right > window.innerWidth - 10) menu.dataset.mnFlipX = 'left'; else delete menu.dataset.mnFlipX;
+    });
+
+    // 4. Vertical cramping guard (prevent headings/blocks touching next control with <4px gap)
+    root.querySelectorAll('h1,h2,h3,h4').forEach(h=>{
+      const nx=h.nextElementSibling;
+      if(nx&&nx.offsetParent!==null&&h.offsetParent!==null){
+        const hr=h.getBoundingClientRect(),nr=nx.getBoundingClientRect();
+        if(nr.top>=hr.bottom-1&&nr.top-hr.bottom<4)h.dataset.mnHealed='vgap';
+      }
+    });
+    // 5. Sibling overlap reflow
+    root.querySelectorAll('.row,.row-start,.chips,.pager,.mn-pill-group').forEach(row => {
+      const kids = [...row.children].filter(k => k.offsetParent !== null);
+      for (let i = 1; i < kids.length; i++) {
+        const a = kids[i - 1].getBoundingClientRect(), b = kids[i].getBoundingClientRect();
+        if (Math.abs(a.top - b.top) < Math.max(a.height, b.height) * 0.55 && a.right > b.left + 2) {
+          if (row.dataset.mnHealed !== 'reflow') { row.dataset.mnHealed = 'reflow'; fixes++; }
+          break;
+        }
+      }
+    });
+    // 6. Layer 9: High-volume crowd control (+N more / Show less)
+    root.querySelectorAll('[data-mn-limit]').forEach(box => {
+      const lim = parseInt(box.dataset.mnLimit, 10) || 4;
+      const sel = box.dataset.mnItem || ':scope > :not(.mn-more-btn):not(input)';
+      const items = [...box.querySelectorAll(sel)];
+      const isTb = box.tagName === 'TBODY';
+      const clean = items.filter(x => !x.classList.contains('mn-more-row'));
+      let btn = box.querySelector(isTb ? ':scope > tr.mn-more-row .mn-more-btn' : ':scope > .mn-more-btn');
+      if (clean.length <= lim) { if (btn) (isTb ? btn.closest('tr') : btn).remove(); clean.forEach(i => delete i.dataset.mnCrowdHidden); return; }
+      const exp = box.dataset.mnExpanded === '1';
+      clean.forEach((it, i) => { if (!exp && i >= lim) it.dataset.mnCrowdHidden = '1'; else delete it.dataset.mnCrowdHidden; });
+      if (!btn) {
+        btn = document.createElement('button'); btn.type = 'button'; btn.className = 'mn-more-btn';
+        btn.addEventListener('click', () => { box.dataset.mnExpanded = box.dataset.mnExpanded === '1' ? '0' : '1'; healElement(root); });
+        if (isTb) { const tr = document.createElement('tr'); tr.className = 'mn-more-row'; const td = document.createElement('td'); td.colSpan = 99; td.append(btn); tr.append(td); box.append(tr); }
+        else box.append(btn);
+      }
+      btn.textContent = exp ? 'Show less' : `+${clean.length - lim} more`;
+    });
+    // 7. Layer 10: Tall dropdown/popover/panel vertical scroll clamp
+    root.querySelectorAll('.dd-menu,.pop-menu,.mn-tree-box,.mn-seq').forEach(el => {
+      if (el.scrollHeight > 260 && el.dataset.mnHealed !== 'vscroll') { el.dataset.mnHealed = 'vscroll'; fixes++; }
+    });
+
+    healedCount += fixes;
+    return fixes;
+  };
+
+  const healAll = () => {
+    let total = 0;
+    document.querySelectorAll('[data-mn-code]').forEach(el => { total += healElement(el); });
+    const pill = document.getElementById('healStatus');
+    if (pill) pill.textContent = healedCount > 0 ? `Self-Healed: ${healedCount}` : 'Self-Heal: OK';
+    return total;
+  };
+
+  const initPerfGuard = () => {
+    const lowMem = (navigator.deviceMemory && navigator.deviceMemory <= 3) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+    let last = performance.now(), slow = 0, checks = 0;
+    const probe = (now) => {
+      const dt = now - last; last = now; checks++;
+      if (dt > 55) slow++;
+      if (slow >= 6 || (lowMem && slow >= 3)) {
+        document.documentElement.dataset.mnPerf = 'lite';
+        const pill = document.getElementById('healStatus');
+        if (pill) pill.textContent = 'Lite Mode (Lag Guard)';
+        return;
+      }
+      if (checks < 45) requestAnimationFrame(probe);
+    };
+    requestAnimationFrame(probe);
+  };
+
+  let raf = 0;
+  const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(healAll); };
+  const mount = () => {
+    initPerfGuard();
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(schedule).observe(document.body);
+    document.addEventListener('click', () => setTimeout(schedule, 30));
+    schedule();
+  };
+  return { healElement, healAll, mount };
+})();
+
+const H="shunya ek do teen chaar paanch chhah saat aath nau das gyarah barah terah chaudah pandrah solah satrah atharah unnees bees ikkees baees teis chaubees pachchees chhabbees sattaees atthaees untees tees iktees battees taintees chauntees paintees chhattees saintees adtees untaalees chalees iktaalees bayaalees taintaalees chauvaalees paintaalees chhiyaalees saintaalees adtaalees unchaas pachaas ikyaavan baavan tirpan chauvan pachpan chhappan sattaavan atthaavan unsath saath iksath baasath tirsath chaunsath painsath chhiyaasath sadsath adsath unhattar sattar ikhattar bahattar tihattar chauhattar pachhattar chhihattar satattar athattar unaasi assi ikyaasi bayaasi tiraasi chauraasi pachaasi chhiyaasi sataasi athaasi navaasi nabbe ikyaanave baanave tiraanave chauraanave pachaanave chhiyaanave sattaanave atthaanave ninyaanave".split(" ");
+const D="शून्य एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस चालीस इकतालीस बयालीस तैंतालीस चौवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास इक्यावन बावन तिरपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ साठ इकसठ बासठ तिरसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर सत्तर इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उनासी अस्सी इक्यासी बयासी तिरासी चौरासी पचासी छियासी सतासी अठासी नवासी नब्बे इक्यानवे बानवे तिरानवे चौरानवे पचानवे छियानवे सत्तानवे अट्ठानवे निन्यानवे".split(" ");
+const E="zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+const T="x x twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+const ALT={0:"sifar sunya",1:"aik ik",2:"dho",3:"tin",4:"char",5:"panch पांच",31:"ikattees iktis",44:"चवालीस",87:"सत्तासी",88:"अट्ठासी",6:"che chhe cheh chah chhay",7:"sat",8:"aat ath",9:"no nao",10:"dus",11:"gyara",12:"bara baarah",13:"tera",14:"choda chauda",15:"pandra",16:"sola",18:"athara",19:"unnis",20:"bis",21:"ikkis",22:"bais",23:"teis teyis",24:"chobis",25:"pachis pacchis",26:"chabbis",29:"unatis untis",30:"tis",38:"adtis artis",40:"chalis",49:"unanchas",50:"pachas",60:"sath",79:"unyasi उन्यासी",80:"asi",89:"nawasi",90:"nabbey",99:"ninyanve"};
+
+const fix=s=>s.normalize("NFD").replace(/\u093C/g,"").replace(/\u0901/g,"\u0902");
+function key(s){return s.replace(/ph/g,"f").replace(/w/g,"v").replace(/z/g,"j").replace(/q|ck/g,"k").replace(/c*ch+/g,"C").replace(/a+/g,"a").replace(/ee+|ii+/g,"i").replace(/oo+|uu+/g,"u").replace(/(.)\1+/g,"$1")}
+const V=[];
+function add(words,t,v){for(const w of words.split(" ")){const f=fix(w);V.push({w:f,k:key(f),t,v})}}
+H.forEach((w,i)=>{add(w,"n",i);add(D[i],"n",i);if(ALT[i])add(ALT[i],"n",i)});
+E.forEach((w,i)=>add(w,"n",i));
+T.forEach((w,i)=>{if(i>1)add(w,"n",i*10)});
+add("fourty","n",40);
+[["sau so soo sou hundred सौ",100],["hazaar hajar hazar thousand हज़ार",1e3],["lakh laakh lac lakhs लाख",1e5],["million",1e6],["crore karod karor koti crores करोड़",1e7],["arab billion अरब",1e9],["kharab खरब",1e11],["trillion",1e12]].forEach(([w,v])=>add(w,"m",v));
+[["sawa sava सवा",.25],["saade sade sadhe साढ़े",.5],["paune pone pauna पौने",-.25]].forEach(([w,v])=>add(w,"f",v));
+add("dedh derh डेढ़","n",1.5);add("dhai adhai ढाई","n",2.5);add("aadha adha half आधा","n",.5);
+add("and aur और","x",0);add("minus negative rin माइनस","neg",0);add("point dashamlav दशमलव","pt",0);
+
+const vow=c=>/[aeiouy\u093E-\u094D\u0902]/.test(c);
+const gap=c=>c==="h"?.35:vow(c)?.45:c==="n"?.6:1;
+const near=["dt","bv","cC","sC","kc","jg","mn","rd","sj"];
+function sub(a,b){return a===b?0:vow(a)&&vow(b)?.45:near.includes(a+b)||near.includes(b+a)?.55:1}
+function dist(a,b){
+ const d=[[0]];
+ for(let j=1;j<=b.length;j++)d[0][j]=d[0][j-1]+gap(b[j-1]);
+ for(let i=1;i<=a.length;i++){d[i]=[d[i-1][0]+gap(a[i-1])];
+  for(let j=1;j<=b.length;j++){
+   d[i][j]=Math.min(d[i-1][j]+gap(a[i-1]),d[i][j-1]+gap(b[j-1]),d[i-1][j-1]+sub(a[i-1],b[j-1]));
+   if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+.7);
+  }}
+ return d[a.length][b.length];
+}
+const FAM=[/(nave|nve|nabe)$/,/[vp]an$/,/atar$/,/.s[ae]th$/,/asi$/,/Cas$/,/lis$/,/tis$/,/(is|ais|aes)$/];
+const fam=k=>FAM.findIndex(r=>r.test(k));
+const memo=new Map();
+function cands(w){let a=memo.get(w);if(!a){if(memo.size>5000)memo.clear();memo.set(w,a=rank(w))}return a}
+function rank(w){
+ if(/^\d+(\.\d+)?$/.test(w))return[{w,t:"n",v:+w,s:1,dig:true}];
+ const k=key(w),best=new Map(),wf=fam(k);
+ for(const e of V){
+  let s=e.w===w?1:e.k===k?.96:Math.max(0,.95*(1-dist(k,e.k)/Math.max(k.length,e.k.length))-(k[0]===e.k[0]?0:.08));
+  if(s<.96&&wf>=0&&e.t==="n"&&!/^[a-z]*(teen|ty)$/.test(e.w)){const f=fam(e.k);if(f!==wf)s-=f<0?.08:.2}
+  const id=e.t+e.v;
+  if(!best.has(id)||best.get(id).s<s)best.set(id,{...e,s});
+ }
+ const a=[...best.values()].sort((x,y)=>y.s-x.s);
+ return a.filter((c,i)=>!i||c.s>=Math.max(.4,a[0].s-.4)).slice(0,8);
+}
+function split(w){
+ if(cands(w)[0].s>=.8)return[w];
+ const best=[[]];
+ for(let i=2;i<=w.length;i++)for(let j=0;j<=i-2;j++){
+  const p=w.slice(j,i),k=key(p);
+  if(best[j]&&V.some(e=>e.w===p||(k.length>1&&e.k===k))&&(!best[i]||best[j].length+1<best[i].length))best[i]=[...best[j],p];
+ }
+ return best[w.length]||[w];
+}
+function value(seq){
+ let total=0,cur=0,f=0,sign=1,dec=null,pen=1;
+ for(const c of seq){
+  if(c.t==="x")continue;
+  if(c.t==="neg"){sign=-1;continue}
+  if(c.t==="pt"){dec="";continue}
+  if(dec!==null&&c.t==="n"){dec+=c.v;continue}
+  if(c.t==="f"){f=c.v;continue}
+  if(c.t==="n"){
+   const low=cur%100;
+   if(low&&!(low>=20&&low%10===0&&c.v<10))pen*=.5;
+   cur+=c.v+f;f=0;
+  }else{
+   const base=cur||1+f;f=0;
+   if(c.v===100){if(cur>=100)pen*=.6;cur=base*100}
+   else{
+    if(total&&total<c.v)total=(total+cur||1)*c.v;else total+=base*c.v;
+    cur=0;
+   }
+  }
+ }
+ if(f)cur+=1+f;
+ let n=total+cur;
+ if(dec)n+=Number("0."+dec.replace(/\./g,""));
+ return{n:sign*Math.round(n*1e6)/1e6,pen};
+}
+function solve(text){
+ let s=fix(text.toLowerCase()).replace(/[०-९]/g,c=>"०१२३४५६७८९".indexOf(c)).replace(/(\d),(?=\d)/g,"$1").replace(/(\d)k(?![a-z])/g,"$1 thousand").replace(/(^|\s)[-−](?=\d)/g,"$1minus ").replace(/(\d)(?=[a-z\u0900-\u0965])|([a-z])(?=\d)/g,"$& ");
+ const words=(s.match(/\d+(\.\d+)?|[a-z\u0900-\u0965\u0971-\u097f]+/g)||[])
+  .filter(w=>!/^(rupees?|rupaye|rupaya|rs|only|sirf|number|ka|ki|रुपये|रुपया|सिर्फ)$/.test(w)).slice(0,24).flatMap(w=>/^\d/.test(w)?[w]:split(w));
+ if(!words.length)return[];
+ let beam=[{seq:[],l:0}];
+ for(const w of words){
+  const next=[],cs=cands(w);
+  for(const b of beam)for(const c of cs)next.push({seq:[...b.seq,c],l:b.l+Math.log(c.s+.001)});
+  beam=next.sort((a,b)=>b.l-a.l).slice(0,120);
+ }
+ const found=new Map();
+ for(const b of beam){
+  if(b.seq.every(c=>["x","neg","pt"].includes(c.t)))continue;
+  const{n,pen}=value(b.seq);
+  if(!(Math.abs(n)<1e15))continue;
+  const score=Math.exp(b.l/b.seq.length)*pen;
+  if(!found.has(n)||found.get(n).score<score)found.set(n,{n,score,seq:b.seq,read:b.seq.map(c=>c.w).join(" ")});
+ }
+ return[...found.values()].sort((a,b)=>b.score-a.score).slice(0,10);
+}
+const U={en:[[1e12,"trillion"],[1e9,"billion"],[1e6,"million"],[1e3,"thousand"],[100,"hundred"]],
+rom:[[1e11,"kharab"],[1e9,"arab"],[1e7,"crore"],[1e5,"lakh"],[1e3,"hazaar"],[100,"sau"]],
+dev:[[1e11,"खरब"],[1e9,"अरब"],[1e7,"करोड़"],[1e5,"लाख"],[1e3,"हजार"],[100,"सौ"]]};
+function name(n,l){
+ if(n<0)return(l==="dev"?"माइनस ":"minus ")+name(-n,l);
+ if(!Number.isInteger(n)){const[a,b]=String(n).split(".");return name(+a,l)+{en:" point ",rom:" dashamlav ",dev:" दशमलव "}[l]+[...b].map(d=>name(+d,l)).join(" ")}
+ for(const[v,u]of U[l])if(n>=v)return name(Math.floor(n/v),l)+" "+u+(n%v?" "+name(n%v,l):"");
+ if(l==="dev")return D[n];if(l==="rom")return H[n];
+ return n<20?E[n]:T[Math.floor(n/10)]+(n%10?"-"+E[n%10]:"");
+}
+const MIX=[[19,29,39,49,59,69,79,89],[79,80,89],[7,60],[5,25,50,55],[3,30,23],[20,22],[17,70,77,87],[90,99],[4,6],[2,10]];
+function mixups(t){
+ for(let i=t.seq.length-1;i>=0;i--){const c=t.seq[i];if(c.t!=="n")continue;
+  const g=[...new Set(MIX.filter(a=>a.includes(c.v)).flat())].filter(v=>v!==c.v);
+  if(g.length)return g.map(v=>value(t.seq.map((x,j)=>j===i?{...x,v}:x)).n);
+ }
+ return[];
+}
+function mnMotion(root){
+  if(!root||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  root.addEventListener('pointerdown',e=>{
+    const b=e.target.closest('.btn,.pick,.chip span,.stc,.rx,.mn-poster,.mn-ico-tile,.pg-btn,.mn-sq-ico');
+    if(!b||b.disabled)return;
+    const f=b.classList.contains('btn')?b.querySelector('.f'):b; if(!f)return;
+    f.animate([{transform:'scale(1)'},{transform:'scale(.965,.95)'}],{duration:110,easing:'cubic-bezier(.2,0,0,1)',fill:'forwards'});
+  });
+  const rel=e=>{
+    const b=e.target.closest?.('.btn,.pick,.chip span,.stc,.rx,.mn-poster,.mn-ico-tile,.pg-btn,.mn-sq-ico');
+    if(!b)return;
+    const f=b.classList.contains('btn')?b.querySelector('.f'):b; if(!f)return;
+    f.getAnimations().forEach(a=>a.cancel());
+    f.animate([{transform:'scale(.965,.95)'},{transform:'scale(1.025,.985)',offset:.45},{transform:'scale(1)'}],{duration:360,easing:'cubic-bezier(.22,1.22,.36,1)'});
+  };
+  root.addEventListener('pointerup',rel);root.addEventListener('pointercancel',rel);
+}
+  const $=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString("en-IN",{maximumFractionDigits:6});
+const esc=x=>x.replace(/</g,"&lt;");
+const COPY=`<svg data-mn-icon="MN-ICO-COPY" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4.5A2.5 2.5 0 0 1 2 12.5v-8A2.5 2.5 0 0 1 4.5 2h8A2.5 2.5 0 0 1 15 4.5V5"/></svg>`;
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const roll = (el, v, d = 1) => {
+    if (!el) return;
+    const o = el.lastElementChild, n = document.createElement('span'); n.textContent = v; el.append(n);
+    if (calm) return o.remove();
+    o.animate([{ transform: 'translateY(0) scale(1)', opacity: 1, filter: 'blur(0px)' }, { transform: `translateY(${-d * 68}%) scale(.82)`, opacity: 0, filter: 'blur(2px)' }], { duration: 240, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).onfinish = () => o.remove();
+    n.animate([{ transform: `translateY(${d * 68}%) scale(.82)`, opacity: 0, filter: 'blur(2px)' }, { transform: 'translateY(0) scale(1)', opacity: 1, filter: 'blur(0px)' }], { duration: 380, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+  };
+  let view=0,shown=null,level=0;
+const card=(tag,sub,inner,side="")=>`<section class="card"><div class="card-head"><div class="card-title"><span class="tag">${tag}</span><small>${sub}</small></div>${side}</div><div class="stage">${inner}</div></section>`;
+function hero(t){
+ const n=fmt(t.n),v=view?name(t.n,view===1?"rom":"dev"):n;
+ return`<div class="plan hot"><div id="num" class="${view?"words":""}" style="--len:${n.length}"><span>${v}</span></div><b>${view===1?n:name(t.n,"rom")}</b><small lang="hi">${view===2?n:name(t.n,"dev")}</small></div>`;
+}
+let best;
+function render(){
+ const q=$("q").value,r=solve(q),o=$("out"),was=shown,from=level;
+ $("wrap").classList.toggle("ok",!!r.length);
+ if(!r.length){shown=null;level=0;o.innerHTML=`<div class="mn-surf span-2"><b>${q.trim()?"No number found yet":"Try one of these"}</b><small class="mute">${q.trim()?"Check the words. Numbers below one thousand kharab work.":"Tap an example, or type your own above."}</small>${q.trim()?"":`<div class="chips">${["pachees","dhai hazaar","sava lakh","nine hundred nine"].map(x=>`<button class="mini-btn" type="button" data-q="${x}">${x}</button>`).join("")}</div>`}</div>`;return}
+ const[t,...rest]=r,pc=x=>Math.min(100,Math.round(x.score*100)),m=mixups(t);
+ best=t;
+ const seg=`<div class="seg" style="--i:${view}"><i></i>${["Digits","Hinglish","हिन्दी"].map((l,i)=>`<label><input type="radio" name="v" value="${i}" ${i===view?"checked":""}>${l}</label>`).join("")}</div>`;
+ const msg=t.score<.55?"Not sure about this one. Please check the spelling.":rest[0]&&t.score-rest[0].score<.07?"Close call. Check the other matches.":"";
+ const warn=msg?`<div class="alert"><span>${msg}</span></div>`:"";
+ const names=[["English","en"],["Hinglish","rom"],["Hindi","dev"]].map(([l,k])=>`<div class="mn-rule-item"><span class="val"><small>${l}</small><b>${name(t.n,k)}</b></span><button class="mini-btn" data-copy="${name(t.n,k)}">${COPY}<span>Copy</span></button></div>`).join("");
+ o.innerHTML=card("Best match",`Read as: ${esc(t.read)}`,`${seg}<div id="hero">${hero(t)}</div><div class="bar" aria-hidden="true"><i style="--v:${pc(t)/100}"></i></div>${warn}`,`<span class="mn-cnt-pill">${pc(t)}% match</span>`)+
+ card("Names","Tap copy to use one",`<div class="names">${names}</div>`)+
+ (m.length?card("Sounds alike","Tap the one you meant",`<div class="g3" data-mn-limit="6">${m.map(v=>`<button class="stc" data-q="${name(v,"rom")}"><span class="num">${fmt(v)}</span><small>${name(v,"rom")}</small><small lang="hi">${name(v,"dev")}</small></button>`).join("")}</div>`):"")+
+ (rest.length?card("More matches",`${rest.length} other readings`,`<div class="mn-stack" data-mn-limit="5">${rest.map(x=>`<button class="mn-vrow" data-q="${name(x.n,"rom")}"><strong>${fmt(x.n)}</strong><span class="mn-vinfo"><b>${name(x.n,"rom")}</b><small>${name(x.n,"en")} · <span lang="hi">${name(x.n,"dev")}</span></small></span><span class="mn-cnt-pill">${pc(x)}%</span></button>`).join("")}</div>`):"");
+ shown=t.n;level=pc(t)/100;
+ const num=$("num"),bar=o.querySelector(".bar i"),now=num.textContent;
+ if(was!==null&&was!==t.n&&!view){num.firstElementChild.textContent=fmt(was);roll(num,now,t.n>was?1:-1)}
+ bar.style.setProperty("--v",from);bar.getBoundingClientRect();bar.style.setProperty("--v",level);
+ if(was===null&&!calm)o.querySelectorAll(".card").forEach((c,i)=>c.animate([{opacity:0,transform:"translateY(6px) scale(.97)"},{opacity:1,transform:"none"}],{duration:320,delay:i*45,easing:"cubic-bezier(.16,1,.3,1)",fill:"backwards"}));
+ MochiHeal.healAll();
+}
+let tm;
+const toast=m=>{const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(tm);tm=setTimeout(()=>t.classList.remove("on"),1500)};
+$("out").onclick=async e=>{
+ const b=e.target.closest("[data-q],[data-copy]");if(!b)return;
+ if(b.dataset.q){$("q").value=b.dataset.q;render();scrollTo({top:0})}
+ else try{await navigator.clipboard.writeText(b.dataset.copy);const sp=b.querySelector("span");b.classList.add("copied");sp.textContent="Copied!";toast("Copied");setTimeout(()=>{b.classList.remove("copied");sp.textContent="Copy"},1200)}catch{toast("Press and hold the text to copy")}
+};
+$("out").onchange=e=>{if(e.target.name!=="v")return;view=+e.target.value;e.target.closest(".seg").style.setProperty("--i",view);$("hero").innerHTML=hero(best)};
+const h=document.documentElement;
+$("theme").checked=h.dataset.theme?h.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+$("theme").onchange=e=>{const swap=()=>h.dataset.theme=e.target.checked?"dark":"light";
+ if(!calm&&document.startViewTransition){try{document.startViewTransition(swap);return}catch(_){}}
+ h.classList.add("theme-switching");swap();setTimeout(()=>h.classList.remove("theme-switching"),340)};
+$("clr").onclick=()=>{$("q").value="";render();$("q").focus()};
+$("q").oninput=render;
+let cur=1;
+const bs=[...document.querySelectorAll("#pager [data-p]")],pr=$("pgPrev"),nx=$("pgNext"),rows=$("rows"),cq=$("cq"),HELP="Type digits or words, like 347 or teen sau";
+function set(p){
+ cur=Math.max(1,Math.min(12,p));bs.forEach(b=>{const on=+b.dataset.p===cur;b.classList.toggle("on",on);if(on)$("ranges").scrollLeft=b.offsetLeft-($("ranges").clientWidth-b.offsetWidth)/2});pr.disabled=cur===1;nx.disabled=cur===12;
+ const s=(cur-1)*100;
+ rows.innerHTML=Array.from({length:100},(_,i)=>{const n=s+i+1;return`<button class="sr" type="button" data-n="${n}"><strong>${n}</strong><span class="val"><b>${name(n,"rom")}</b><small>${name(n,"en")} · <span lang="hi">${name(n,"dev")}</span></small></span></button>`}).join("");
+ rows.scrollTop=0;
+}
+function unseek(){rows.classList.remove("seek");rows.querySelector(".hit")?.classList.remove("hit");$("chelp").textContent=HELP}
+function find(){
+ unseek();
+ const v=cq.value.trim();if(!v)return;
+ const r=solve(v)[0];
+ if(!r||r.score<.8){$("chelp").textContent="No number found yet";return}
+ if(!Number.isInteger(r.n)||r.n<1||r.n>1200){$("chelp").textContent=`${fmt(r.n)} is not in the chart. It covers 1–1200.`;return}
+ const p=Math.ceil(r.n/100);if(p!==cur)set(p);
+ const row=rows.querySelector(`[data-n="${r.n}"]`);
+ rows.classList.add("seek");row.classList.add("hit");
+ rows.scrollTop=row.offsetTop-6;
+ $("chelp").textContent=`Showing ${r.n}. Tap it to open.`;
+}
+const go=p=>{cq.value="";unseek();set(p)};
+bs.forEach(b=>b.addEventListener("click",()=>go(+b.dataset.p)));pr.addEventListener("click",()=>go(cur-1));nx.addEventListener("click",()=>go(cur+1));
+cq.addEventListener("input",find);
+cq.addEventListener("keydown",e=>{if(e.key==="Enter"){find();cq.blur()}});
+$("cclr").addEventListener("click",()=>{cq.value="";unseek();cq.focus()});
+const sh=$("sheet"),sc=$("scrim"),t=o=>{sh.classList.toggle("on",o);sc.classList.toggle("on",o);document.body.style.overflow=o?"hidden":"";if(!o)cq.blur()};
+$("open").addEventListener("click",()=>{set(cur);find();t(true)});sc.addEventListener("click",()=>t(false));$("shut").addEventListener("click",()=>t(false));
+const grab=sh.querySelector(".grab");let y0=null,dy=0;
+grab.addEventListener("pointerdown",e=>{y0=e.clientY;dy=0;grab.setPointerCapture(e.pointerId);sh.style.transition="none"});
+grab.addEventListener("pointermove",e=>{if(y0===null)return;dy=Math.max(0,e.clientY-y0);sh.style.transform=`translateY(${dy}px)`});
+const drop=()=>{if(y0===null)return;y0=null;sh.style.transition=sh.style.transform="";if(dy>90)t(false)};
+grab.addEventListener("pointerup",drop);grab.addEventListener("pointercancel",drop);
+addEventListener("keydown",e=>{if(e.key==="Escape")t(false)});
+$("rows").addEventListener("click",e=>{const r=e.target.closest("[data-n]");if(r){t(false);$("q").value=r.dataset.n;render();scrollTo({top:0})}});
+mnMotion(document.body);
+MochiHeal.mount();
+render();
+</script></body></html>
